@@ -1,0 +1,53 @@
+{
+  "Files": [
+    {
+      "Id": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\app.js",
+      "PackagePath": "staticwebassets\\app.js"
+    },
+    {
+      "Id": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\icons\\icon-192.png",
+      "PackagePath": "staticwebassets\\icons\\icon-192.png"
+    },
+    {
+      "Id": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\icons\\icon-512-maskable.png",
+      "PackagePath": "staticwebassets\\icons\\icon-512-maskable.png"
+    },
+    {
+      "Id": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\icons\\icon-512.png",
+      "PackagePath": "staticwebassets\\icons\\icon-512.png"
+    },
+    {
+      "Id": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\index.html",
+      "PackagePath": "staticwebassets\\index.html"
+    },
+    {
+      "Id": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\manifest.webmanifest",
+      "PackagePath": "staticwebassets\\manifest.webmanifest"
+    },
+    {
+      "Id": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\styles.css",
+      "PackagePath": "staticwebassets\\styles.css"
+    },
+    {
+      "Id": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\sw.js",
+      "PackagePath": "staticwebassets\\sw.js"
+    },
+    {
+      "Id": "obj\\Debug\\net8.0\\staticwebassets\\msbuild.WarehouseManagerWeb.Microsoft.AspNetCore.StaticWebAssets.props",
+      "PackagePath": "build\\Microsoft.AspNetCore.StaticWebAssets.props"
+    },
+    {
+      "Id": "obj\\Debug\\net8.0\\staticwebassets\\msbuild.build.WarehouseManagerWeb.props",
+      "PackagePath": "build\\WarehouseManagerWeb.props"
+    },
+    {
+      "Id": "obj\\Debug\\net8.0\\staticwebassets\\msbuild.buildMultiTargeting.WarehouseManagerWeb.props",
+      "PackagePath": "buildMultiTargeting\\WarehouseManagerWeb.props"
+    },
+    {
+      "Id": "obj\\Debug\\net8.0\\staticwebassets\\msbuild.buildTransitive.WarehouseManagerWeb.props",
+      "PackagePath": "buildTransitive\\WarehouseManagerWeb.props"
+    }
+  ],
+  "ElementsToRemove": []
+}
