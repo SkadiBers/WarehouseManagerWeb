@@ -1,5 +1,5 @@
 @echo off
-title Warehouse Manager Web 0.2
+title Warehouse Manager Web 0.3
 where dotnet >nul 2>nul
 if errorlevel 1 (
   echo.
@@ -11,7 +11,7 @@ if errorlevel 1 (
 )
 echo.
 echo ============================================
-echo   Warehouse Manager Web 0.2
+echo   Warehouse Manager Web 0.3
 echo ============================================
 echo.
 echo The site will open at:

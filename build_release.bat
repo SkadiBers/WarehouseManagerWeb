@@ -1,5 +1,5 @@
 @echo off
-title Build Warehouse Manager Web 0.2
+title Build Warehouse Manager Web 0.3
 where dotnet >nul 2>nul
 if errorlevel 1 (
   echo .NET SDK was not found.

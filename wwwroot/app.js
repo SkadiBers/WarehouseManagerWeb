@@ -1,13 +1,33 @@
-const API_BASE = "https://warehousemanagerapi.onrender.com";
+const DEFAULT_API_BASE = "https://warehousemanagerapi.onrender.com";
+const DEPARTMENT_MARKER = /\[\[wm-department:(?<id>[a-z0-9_-]+)\]\]/i;
+const DEPARTMENT_MARKER_GLOBAL = /\[\[wm-department:[a-z0-9_-]+\]\]/gi;
+const PRODUCT_NAME_MARKER = /^\[wm:(?<id>[a-z0-9_-]+)\]\s*/i;
+
+const departments = [
+  { id: "deli", nameRu: "Дели", nameEn: "Deli", icon: "🥪", supportsPizza: true },
+  { id: "meat", nameRu: "Мясной", nameEn: "Meat", icon: "🥩" },
+  { id: "dairy", nameRu: "Молочный", nameEn: "Dairy", icon: "🥛" },
+  { id: "produce", nameRu: "Овощи и фрукты", nameEn: "Produce", icon: "🥦" },
+  { id: "bakery", nameRu: "Пекарня", nameEn: "Bakery", icon: "🥖" },
+  { id: "frozen", nameRu: "Замороженные продукты", nameEn: "Frozen", icon: "❄️" },
+  { id: "seafood", nameRu: "Морепродукты", nameEn: "Seafood", icon: "🐟" },
+  { id: "grocery", nameRu: "Бакалея", nameEn: "Grocery", icon: "🛒" },
+];
 
 const state = {
   lang: localStorage.getItem("wm-lang") || "ru",
   activeTab: "batches",
+  departmentId: normalizeDepartmentId(localStorage.getItem("wm-department")),
+  defaultApiBase: normalizeApiUrl(localStorage.getItem("wm-api-default")) || DEFAULT_API_BASE,
+  departmentApiUrls: readDepartmentApiUrls(),
   products: [],
   batches: [],
   pizza: [],
   formMode: null,
   editing: null,
+  isLoading: false,
+  loadToken: 0,
+  departmentDialogRequired: true,
 };
 
 const i18n = {
@@ -26,6 +46,7 @@ const i18n = {
     searchBatch: "Поиск товара или места...",
     searchProduct: "Поиск по товарам...",
     searchPizza: "Поиск по пицце...",
+    searchProductPicker: "Начните вводить название товара...",
     all: "Все",
     ok: "Нормально",
     week: "Неделя / сегодня",
@@ -35,8 +56,10 @@ const i18n = {
     edit: "Изменить",
     delete: "Удалить",
     set: "Задать",
-    loading: "Загрузка...",
+    loading: "Синхронизация...",
     empty: "Ничего не найдено",
+    noProducts: "В этом отделе пока нет товаров. Сначала добавьте товар во вкладке «Товары».",
+    noProductMatches: "Совпадений не найдено",
     statusExpired: "Просрочено",
     statusToday: "Сегодня",
     statusSoon: "На этой неделе",
@@ -58,10 +81,25 @@ const i18n = {
     productNameRequired: "Введите название товара.",
     quantityInvalid: "Количество должно быть целым числом от 0.",
     dateRequired: "Выберите срок годности.",
-    productRequired: "Выберите товар.",
+    productRequired: "Выберите товар из списка текущего отдела.",
     wall: "Wall",
     toGo: "To Go",
     cooler: "Cooler",
+    chooseDepartment: "Выберите отдел",
+    chooseDepartmentHint: "Будут показаны только товары и сроки выбранного отдела.",
+    rememberedDepartment: "Последний выбранный отдел будет выделен.",
+    department: "Отдел",
+    sharedDb: "общая БД",
+    separateDb: "отдельная БД",
+    settings: "Настройки подключения",
+    defaultApi: "Основной API URL",
+    departmentApis: "Отдельные API отделов",
+    departmentApisHint: "Оставьте поле пустым, чтобы отдел использовал общую облачную базу с логическим разделением. Отдельный URL подключает отдел к другой базе.",
+    invalidApiUrl: "API URL должен начинаться с http:// или https://.",
+    settingsSaved: "Настройки подключения сохранены.",
+    autoSync: "Автосинхронизация каждые 60 секунд",
+    openDepartment: "Открыть отдел",
+    changeDepartment: "Сменить отдел",
   },
   en: {
     title: "Warehouse Manager",
@@ -78,6 +116,7 @@ const i18n = {
     searchBatch: "Search product or storage...",
     searchProduct: "Search products...",
     searchPizza: "Search pizza inventory...",
+    searchProductPicker: "Start typing a product name...",
     all: "All",
     ok: "OK",
     week: "Week / today",
@@ -87,8 +126,10 @@ const i18n = {
     edit: "Edit",
     delete: "Delete",
     set: "Set",
-    loading: "Loading...",
+    loading: "Syncing...",
     empty: "Nothing found",
+    noProducts: "There are no products in this department yet. Add a product in the Products tab first.",
+    noProductMatches: "No matches found",
     statusExpired: "Expired",
     statusToday: "Today",
     statusSoon: "This week",
@@ -110,21 +151,37 @@ const i18n = {
     productNameRequired: "Enter the product name.",
     quantityInvalid: "Quantity must be a whole number of 0 or more.",
     dateRequired: "Choose an expiry date.",
-    productRequired: "Choose a product.",
+    productRequired: "Choose a product from the current department list.",
     wall: "Wall",
     toGo: "To Go",
     cooler: "Cooler",
+    chooseDepartment: "Choose department",
+    chooseDepartmentHint: "Only products and expiry batches from the selected department will be shown.",
+    rememberedDepartment: "The previously used department is highlighted.",
+    department: "Department",
+    sharedDb: "shared DB",
+    separateDb: "separate DB",
+    settings: "Connection settings",
+    defaultApi: "Default API URL",
+    departmentApis: "Separate department APIs",
+    departmentApisHint: "Leave a field blank to use the shared cloud database with logical separation. A separate URL connects that department to another database.",
+    invalidApiUrl: "The API URL must start with http:// or https://.",
+    settingsSaved: "Connection settings saved.",
+    autoSync: "Automatic sync every 60 seconds",
+    openDepartment: "Open department",
+    changeDepartment: "Change department",
   }
 };
 
 const $ = (id) => document.getElementById(id);
 const t = (key) => i18n[state.lang][key] ?? key;
 
-document.addEventListener("DOMContentLoaded", () => {
+window.addEventListener("DOMContentLoaded", () => {
   bindEvents();
   applyLanguage();
   registerServiceWorker();
-  loadAll();
+  openDepartmentDialog(true);
+  startAutomaticSync();
 });
 
 function bindEvents() {
@@ -132,9 +189,11 @@ function bindEvents() {
     button.addEventListener("click", () => switchTab(button.dataset.tab));
   });
 
-  $("refreshButton").addEventListener("click", loadAll);
-  $("statusButton").addEventListener("click", loadAll);
+  $("refreshButton").addEventListener("click", () => loadAll());
+  $("statusButton").addEventListener("click", () => loadAll());
   $("langButton").addEventListener("click", toggleLanguage);
+  $("settingsButton").addEventListener("click", openSettingsDialog);
+  $("departmentButton").addEventListener("click", () => openDepartmentDialog(false));
 
   $("batchSearch").addEventListener("input", renderBatches);
   $("batchFilter").addEventListener("change", renderBatches);
@@ -148,6 +207,22 @@ function bindEvents() {
   $("entityForm").addEventListener("submit", saveForm);
   $("cancelButton").addEventListener("click", closeForm);
   $("closeDialogButton").addEventListener("click", closeForm);
+
+  $("departmentDialog").addEventListener("cancel", (event) => {
+    if (state.departmentDialogRequired) event.preventDefault();
+  });
+  $("departmentCancelButton").addEventListener("click", closeDepartmentDialog);
+
+  $("settingsForm").addEventListener("submit", saveSettings);
+  $("settingsCancelButton").addEventListener("click", () => $("settingsDialog").close());
+  $("closeSettingsButton").addEventListener("click", () => $("settingsDialog").close());
+
+  window.addEventListener("focus", () => {
+    if (!state.departmentDialogRequired && document.visibilityState === "visible") loadAll({ silent: true });
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !state.departmentDialogRequired) loadAll({ silent: true });
+  });
 }
 
 function applyLanguage() {
@@ -174,6 +249,15 @@ function applyLanguage() {
   $("confirmCancel").textContent = t("cancel");
   $("confirmOk").textContent = t("delete");
   $("langButton").textContent = state.lang === "ru" ? "EN" : "RU";
+  $("settingsButton").title = t("settings");
+  $("refreshButton").title = t("loading");
+  $("departmentTitle").textContent = t("chooseDepartment");
+  $("departmentHint").textContent = t("chooseDepartmentHint");
+  $("departmentRemembered").textContent = t("rememberedDepartment");
+  $("departmentCancelButton").textContent = t("cancel");
+  $("settingsTitle").textContent = t("settings");
+  $("settingsCancelButton").textContent = t("cancel");
+  $("settingsSaveButton").textContent = t("save");
 
   const filter = $("batchFilter");
   filter.options[0].textContent = t("all");
@@ -181,6 +265,8 @@ function applyLanguage() {
   filter.options[2].textContent = t("week");
   filter.options[3].textContent = t("expired");
 
+  renderDepartmentButton();
+  renderDepartmentOptions();
   setConnectionState($("statusButton").classList.contains("online"));
   renderAll();
 }
@@ -191,51 +277,172 @@ function toggleLanguage() {
   applyLanguage();
 }
 
+function getDepartment(id = state.departmentId) {
+  return departments.find((department) => department.id === normalizeDepartmentId(id)) || departments[0];
+}
+
+function departmentDisplayName(department) {
+  return state.lang === "ru" ? department.nameRu : department.nameEn;
+}
+
+function normalizeDepartmentId(id) {
+  return departments.some((department) => department.id === String(id || "").toLowerCase())
+    ? String(id).toLowerCase()
+    : "deli";
+}
+
+function openDepartmentDialog(required) {
+  state.departmentDialogRequired = required;
+  $("departmentCancelButton").classList.toggle("hidden", required);
+  renderDepartmentOptions();
+  if (!$("departmentDialog").open) $("departmentDialog").showModal();
+}
+
+function closeDepartmentDialog() {
+  if (state.departmentDialogRequired) return;
+  $("departmentDialog").close();
+}
+
+function renderDepartmentOptions() {
+  const container = $("departmentGrid");
+  if (!container) return;
+
+  container.innerHTML = departments.map((department) => {
+    const selected = department.id === state.departmentId;
+    const mode = hasDedicatedDepartmentApi(department.id) ? t("separateDb") : t("sharedDb");
+    return `
+      <button class="department-card ${selected ? "selected" : ""}" type="button" data-department-id="${department.id}">
+        <span class="department-icon" aria-hidden="true">${department.icon}</span>
+        <span class="department-name">${escapeHtml(departmentDisplayName(department))}</span>
+        <span class="department-mode">${escapeHtml(mode)}</span>
+      </button>`;
+  }).join("");
+
+  container.querySelectorAll(".department-card").forEach((button) => {
+    button.addEventListener("click", () => selectDepartment(button.dataset.departmentId));
+  });
+}
+
+async function selectDepartment(id) {
+  state.departmentId = normalizeDepartmentId(id);
+  localStorage.setItem("wm-department", state.departmentId);
+  state.departmentDialogRequired = false;
+  $("departmentDialog").close();
+  clearSearches();
+  applyDepartmentUi();
+  await loadAll();
+}
+
+function clearSearches() {
+  $("batchSearch").value = "";
+  $("productSearch").value = "";
+  $("pizzaSearch").value = "";
+  $("batchFilter").value = "all";
+}
+
+function applyDepartmentUi() {
+  const department = getDepartment();
+  const supportsPizza = Boolean(department.supportsPizza);
+  $("pizzaTab").classList.toggle("hidden", !supportsPizza);
+  $("tabs").classList.toggle("two-tabs", !supportsPizza);
+  if (!supportsPizza && state.activeTab === "pizza") switchTab("batches");
+  renderDepartmentButton();
+  document.title = `Warehouse Manager Web 0.3 — ${department.nameEn}`;
+}
+
+function renderDepartmentButton() {
+  const department = getDepartment();
+  const mode = hasDedicatedDepartmentApi(department.id) ? t("separateDb") : t("sharedDb");
+  $("departmentButton").innerHTML = `
+    <span aria-hidden="true">${department.icon}</span>
+    <span>${escapeHtml(departmentDisplayName(department))}</span>
+    <small>${escapeHtml(mode)}</small>`;
+  $("departmentButton").title = t("changeDepartment");
+}
+
 function switchTab(tab) {
+  if (tab === "pizza" && !getDepartment().supportsPizza) tab = "batches";
   state.activeTab = tab;
-  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-  document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach((button) => button.classList.toggle("active", button.dataset.tab === tab));
+  document.querySelectorAll(".view").forEach((view) => view.classList.remove("active"));
   $(`${tab}View`).classList.add("active");
 }
 
-async function loadAll() {
-  showLoading(true);
+async function loadAll(options = {}) {
+  if (state.departmentDialogRequired) return;
+
+  const requestToken = ++state.loadToken;
+  const requestedDepartmentId = state.departmentId;
+  const requestedDepartment = getDepartment(requestedDepartmentId);
+  const requestedApiBase = getApiBase(requestedDepartmentId);
+  const usesDedicatedApi = hasDedicatedDepartmentApi(requestedDepartmentId);
+
+  state.isLoading = true;
+  if (!options.silent) showLoading(true);
+
   try {
-    const [health, products, batches, pizza] = await Promise.all([
-      fetchJson("/api/health", { timeout: 70000, allowEmpty: true }).then(() => true).catch(() => false),
-      fetchJson("/api/products", { timeout: 70000 }),
-      fetchJson("/api/batches", { timeout: 70000 }),
-      fetchJson("/api/pizza", { timeout: 70000 }),
+    const pizzaPromise = requestedDepartment.supportsPizza
+      ? fetchJson("/api/pizza", { timeout: 70000, baseUrl: requestedApiBase }).catch(() => [])
+      : Promise.resolve([]);
+
+    const [health, rawProducts, rawBatches, rawPizza] = await Promise.all([
+      fetchJson("/api/health", { timeout: 70000, allowEmpty: true, baseUrl: requestedApiBase }).then(() => true).catch(() => false),
+      fetchJson("/api/products", { timeout: 70000, baseUrl: requestedApiBase }),
+      fetchJson("/api/batches", { timeout: 70000, baseUrl: requestedApiBase }),
+      pizzaPromise,
     ]);
 
-    state.products = Array.isArray(products) ? products : [];
-    state.batches = Array.isArray(batches) ? batches : [];
-    state.pizza = Array.isArray(pizza) ? pizza : [];
+    // Ignore a response from an old department/API after the user has switched.
+    if (requestToken !== state.loadToken || requestedDepartmentId !== state.departmentId) return;
+
+    const allProducts = (Array.isArray(rawProducts) ? rawProducts : []).map(normalizeProduct);
+    const allBatches = (Array.isArray(rawBatches) ? rawBatches : []).map(normalizeBatch);
+
+    if (usesDedicatedApi) {
+      state.products = allProducts;
+      state.batches = allBatches;
+    } else {
+      state.products = allProducts.filter((product) => product.departmentId === requestedDepartmentId);
+      const productIds = new Set(state.products.map((product) => Number(product.id)));
+      state.batches = allBatches.filter((batch) => productIds.has(Number(batch.productId)));
+    }
+
+    state.pizza = requestedDepartment.supportsPizza
+      ? (Array.isArray(rawPizza) ? rawPizza : []).map((item) => ({ ...item, quantity: Math.max(0, Number(item.quantity) || 0) }))
+      : [];
 
     setConnectionState(health);
     renderAll();
   } catch (error) {
+    if (requestToken !== state.loadToken || requestedDepartmentId !== state.departmentId) return;
     setConnectionState(false);
-    showToast(`${t("error")}: ${error.message}. ${t("apiWake")}`, "error", 6500);
+    if (!options.silent) showToast(`${t("error")}: ${error.message}. ${t("apiWake")}`, "error", 6500);
   } finally {
-    showLoading(false);
+    if (requestToken === state.loadToken) {
+      state.isLoading = false;
+      showLoading(false);
+    }
   }
 }
 
 async function fetchJson(path, options = {}) {
+  const { timeout: timeoutMs = 30000, allowEmpty = false, baseUrl = getApiBase(), headers = {}, ...fetchOptions } = options;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), options.timeout ?? 30000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
   try {
-    const response = await fetch(`${API_BASE}${path}`, {
-      ...options,
-      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    const response = await fetch(`${baseUrl}${path}`, {
+      ...fetchOptions,
+      headers: { "Content-Type": "application/json", ...headers },
       signal: controller.signal,
     });
+
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
       throw new Error(`${response.status} ${response.statusText}${detail ? ` — ${detail}` : ""}`);
     }
-    if (options.allowEmpty) return null;
+
+    if (allowEmpty) return null;
     const text = await response.text();
     return text ? JSON.parse(text) : null;
   } catch (error) {
@@ -246,7 +453,59 @@ async function fetchJson(path, options = {}) {
   }
 }
 
+function normalizeProduct(product) {
+  const storedName = String(product?.name ?? "");
+  const storedNote = String(product?.note ?? "");
+  return {
+    ...product,
+    id: Number(product?.id),
+    name: removeProductNameMarker(storedName),
+    location: String(product?.location ?? ""),
+    note: removeDepartmentMarker(storedNote),
+    departmentId: extractDepartmentId(storedNote, storedName),
+  };
+}
+
+function normalizeBatch(batch) {
+  return {
+    ...batch,
+    id: Number(batch?.id),
+    productId: Number(batch?.productId),
+    productName: removeProductNameMarker(String(batch?.productName ?? "")),
+    location: String(batch?.location ?? ""),
+    quantity: Math.max(0, Number(batch?.quantity) || 0),
+    daysLeft: Number(batch?.daysLeft) || 0,
+    expiryDate: String(batch?.expiryDate ?? ""),
+  };
+}
+
+function extractDepartmentId(storedNote, storedName) {
+  const noteMatch = String(storedNote || "").match(DEPARTMENT_MARKER);
+  const nameMatch = String(storedName || "").match(PRODUCT_NAME_MARKER);
+  return normalizeDepartmentId(noteMatch?.groups?.id || nameMatch?.groups?.id || "deli");
+}
+
+function removeDepartmentMarker(value) {
+  return String(value || "").replace(DEPARTMENT_MARKER_GLOBAL, "").trim();
+}
+
+function removeProductNameMarker(value) {
+  return String(value || "").replace(PRODUCT_NAME_MARKER, "").trim();
+}
+
+function encodeProductName(departmentId, visibleName) {
+  const cleanName = removeProductNameMarker(visibleName);
+  return departmentId === "deli" ? cleanName : `[wm:${departmentId}] ${cleanName}`;
+}
+
+function encodeProductNote(departmentId, visibleNote) {
+  const cleanNote = removeDepartmentMarker(visibleNote);
+  const marker = `[[wm-department:${departmentId}]]`;
+  return cleanNote ? `${cleanNote}\n${marker}` : marker;
+}
+
 function renderAll() {
+  applyDepartmentUi();
   renderStats();
   renderBatches();
   renderProducts();
@@ -254,8 +513,8 @@ function renderAll() {
 }
 
 function renderStats() {
-  const expired = state.batches.filter((x) => Number(x.daysLeft) < 0).length;
-  const soon = state.batches.filter((x) => Number(x.daysLeft) >= 0 && Number(x.daysLeft) <= 7).length;
+  const expired = state.batches.filter((item) => Number(item.daysLeft) < 0).length;
+  const soon = state.batches.filter((item) => Number(item.daysLeft) >= 0 && Number(item.daysLeft) <= 7).length;
   $("productsCount").textContent = state.products.length;
   $("batchesCount").textContent = state.batches.length;
   $("soonCount").textContent = soon;
@@ -329,6 +588,11 @@ function productCard(item) {
 }
 
 function renderPizza() {
+  if (!getDepartment().supportsPizza) {
+    $("pizzaList").innerHTML = "";
+    return;
+  }
+
   const query = $("pizzaSearch").value.trim().toLowerCase();
   const rows = state.pizza
     .filter((item) => (item.name || "").toLowerCase().includes(query))
@@ -362,7 +626,7 @@ function getBatchStatus(item) {
 }
 
 function openProductForm(id = null) {
-  const item = id ? state.products.find((x) => x.id === id) : null;
+  const item = id ? state.products.find((product) => Number(product.id) === Number(id)) : null;
   state.formMode = "product";
   state.editing = item || null;
   $("dialogTitle").textContent = item ? t("edit") : t("addProduct");
@@ -375,33 +639,107 @@ function openProductForm(id = null) {
 }
 
 function openBatchForm(id = null) {
-  const item = id ? state.batches.find((x) => x.id === id) : null;
+  if (!state.products.length) {
+    showToast(t("noProducts"), "error", 5200);
+    switchTab("products");
+    return;
+  }
+
+  const item = id ? state.batches.find((batch) => Number(batch.id) === Number(id)) : null;
   state.formMode = "batch";
   state.editing = item || null;
   $("dialogTitle").textContent = item ? t("edit") : t("addBatch");
-  const options = state.products.map((p) => ({ value: p.id, label: p.name }));
   $("formFields").innerHTML = `
-    ${selectObjectField("productId", t("product"), options, item?.productId || "", true)}
-    ${field("quantity", t("quantity"), "number", item?.quantity ?? 1, true, 'min="0" step="1"')}
+    ${productPickerField(item)}
+    ${field("quantity", t("quantity"), "number", item?.quantity ?? 1, true, 'min="0" step="1" inputmode="numeric"')}
     ${field("expiryDate", t("expiry"), "date", toDateInput(item?.expiryDate), true)}
   `;
+  bindProductPicker(item);
   $("formDialog").showModal();
+  setTimeout(() => $("productPicker")?.focus(), 50);
+}
+
+function productPickerField(item) {
+  return `<label class="field-label product-picker-label">${escapeHtml(t("product"))}
+    <input id="productPicker" class="field-input" type="search" autocomplete="off"
+      placeholder="${escapeAttr(t("searchProductPicker"))}" value="${escapeAttr(item?.productName || "")}" required />
+    <input id="productId" name="productId" type="hidden" value="${escapeAttr(item?.productId || "")}" />
+    <div id="productSuggestions" class="product-suggestions hidden"></div>
+  </label>`;
+}
+
+function bindProductPicker(item) {
+  const input = $("productPicker");
+  const hidden = $("productId");
+  const suggestions = $("productSuggestions");
+
+  const renderSuggestions = () => {
+    const query = input.value.trim().toLowerCase();
+    const matches = state.products
+      .filter((product) => !query || String(product.name || "").toLowerCase().includes(query))
+      .sort((a, b) => {
+        const aName = String(a.name || "").toLowerCase();
+        const bName = String(b.name || "").toLowerCase();
+        const aStarts = query && aName.startsWith(query) ? 0 : 1;
+        const bStarts = query && bName.startsWith(query) ? 0 : 1;
+        return aStarts - bStarts || aName.localeCompare(bName);
+      })
+      .slice(0, 10);
+
+    suggestions.innerHTML = matches.length
+      ? matches.map((product) => `
+          <button type="button" class="product-suggestion" data-id="${product.id}" data-name="${escapeAttr(product.name)}">
+            <strong>${escapeHtml(product.name)}</strong>
+            <span>${escapeHtml(product.location || "—")}</span>
+          </button>`).join("")
+      : `<div class="product-suggestion-empty">${escapeHtml(t("noProductMatches"))}</div>`;
+
+    suggestions.classList.remove("hidden");
+    suggestions.querySelectorAll(".product-suggestion").forEach((button) => {
+      button.addEventListener("click", () => {
+        input.value = button.dataset.name;
+        hidden.value = button.dataset.id;
+        suggestions.classList.add("hidden");
+      });
+    });
+  };
+
+  input.addEventListener("input", () => {
+    const exact = state.products.find((product) => String(product.name || "").toLowerCase() === input.value.trim().toLowerCase());
+    hidden.value = exact ? exact.id : "";
+    renderSuggestions();
+  });
+  input.addEventListener("focus", renderSuggestions);
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") suggestions.classList.add("hidden");
+    if (event.key === "Enter") {
+      const first = suggestions.querySelector(".product-suggestion");
+      if (first && !hidden.value) {
+        event.preventDefault();
+        first.click();
+      }
+    }
+  });
+  input.addEventListener("blur", () => setTimeout(() => suggestions.classList.add("hidden"), 160));
+
+  if (item?.productId) hidden.value = item.productId;
 }
 
 function openPizzaForm(id = null) {
-  const item = id ? state.pizza.find((x) => x.id === id) : null;
+  if (!getDepartment().supportsPizza) return;
+  const item = id ? state.pizza.find((pizza) => Number(pizza.id) === Number(id)) : null;
   state.formMode = "pizza";
   state.editing = item || null;
   $("dialogTitle").textContent = item ? t("edit") : t("addPizza");
   $("formFields").innerHTML = `
     ${field("name", t("name"), "text", item?.name || "", true)}
-    ${field("quantity", t("quantity"), "number", item?.quantity ?? 0, true, 'min="0" step="1"')}
+    ${field("quantity", t("quantity"), "number", item?.quantity ?? 0, true, 'min="0" step="1" inputmode="numeric"')}
   `;
   $("formDialog").showModal();
 }
 
 function closeForm() {
-  $("formDialog").close();
+  if ($("formDialog").open) $("formDialog").close();
   state.formMode = null;
   state.editing = null;
 }
@@ -410,12 +748,13 @@ async function saveForm(event) {
   event.preventDefault();
   const data = Object.fromEntries(new FormData($("entityForm")));
   showLoading(true);
+
   try {
     if (state.formMode === "product") await saveProduct(data);
     if (state.formMode === "batch") await saveBatch(data);
     if (state.formMode === "pizza") await savePizza(data);
     closeForm();
-    await loadAll();
+    await loadAll({ silent: true });
     showToast(t("success"), "success");
   } catch (error) {
     showToast(`${t("error")}: ${error.message}`, "error", 6000);
@@ -428,16 +767,23 @@ async function saveProduct(data) {
   if (!data.name.trim()) throw new Error(t("productNameRequired"));
   const method = state.editing ? "PUT" : "POST";
   const path = state.editing ? `/api/products/${state.editing.id}` : "/api/products";
+  const useMarkers = !hasDedicatedDepartmentApi();
+
   await fetchJson(path, {
     method,
-    body: JSON.stringify({ name: data.name.trim(), location: data.location, note: data.note.trim() }),
+    body: JSON.stringify({
+      name: useMarkers ? encodeProductName(state.departmentId, data.name.trim()) : data.name.trim(),
+      location: data.location,
+      note: useMarkers ? encodeProductNote(state.departmentId, data.note.trim()) : data.note.trim(),
+    }),
     allowEmpty: true,
   });
 }
 
 async function saveBatch(data) {
   const quantity = Number(data.quantity);
-  if (!data.productId) throw new Error(t("productRequired"));
+  const chosenProduct = state.products.find((product) => Number(product.id) === Number(data.productId));
+  if (!chosenProduct) throw new Error(t("productRequired"));
   if (!Number.isInteger(quantity) || quantity < 0) throw new Error(t("quantityInvalid"));
   if (!data.expiryDate) throw new Error(t("dateRequired"));
 
@@ -445,16 +791,13 @@ async function saveBatch(data) {
   const path = state.editing ? `/api/batches/${state.editing.id}` : "/api/batches";
   await fetchJson(path, {
     method,
-    body: JSON.stringify({
-      productId: Number(data.productId),
-      quantity,
-      expiryDate: data.expiryDate,
-    }),
+    body: JSON.stringify({ productId: Number(chosenProduct.id), quantity, expiryDate: data.expiryDate }),
     allowEmpty: true,
   });
 }
 
 async function savePizza(data) {
+  if (!getDepartment().supportsPizza) return;
   const quantity = Number(data.quantity);
   if (!data.name.trim()) throw new Error(t("productNameRequired"));
   if (!Number.isInteger(quantity) || quantity < 0) throw new Error(t("quantityInvalid"));
@@ -469,6 +812,10 @@ async function savePizza(data) {
 }
 
 async function changePizza(id, delta) {
+  if (!getDepartment().supportsPizza) return;
+  const item = state.pizza.find((pizza) => Number(pizza.id) === Number(id));
+  if (item && item.quantity + delta < 0) return;
+
   showLoading(true);
   try {
     await fetchJson(`/api/pizza/${id}/quantity/delta`, {
@@ -476,7 +823,7 @@ async function changePizza(id, delta) {
       body: JSON.stringify({ delta }),
       allowEmpty: true,
     });
-    await loadAll();
+    await loadAll({ silent: true });
   } catch (error) {
     showToast(`${t("error")}: ${error.message}`, "error");
   } finally {
@@ -485,6 +832,7 @@ async function changePizza(id, delta) {
 }
 
 async function deleteEntity(type, id) {
+  if (type === "pizza" && !getDepartment().supportsPizza) return;
   const accepted = await confirmAction(t("deleteQuestion"));
   if (!accepted) return;
 
@@ -497,7 +845,7 @@ async function deleteEntity(type, id) {
   showLoading(true);
   try {
     await fetchJson(paths[type], { method: "DELETE", allowEmpty: true });
-    await loadAll();
+    await loadAll({ silent: true });
     showToast(t("success"), "success");
   } catch (error) {
     showToast(`${t("error")}: ${error.message}`, "error");
@@ -518,9 +866,100 @@ function confirmAction(text) {
   });
 }
 
+function openSettingsDialog() {
+  $("settingsFields").innerHTML = `
+    ${field("defaultApi", t("defaultApi"), "url", state.defaultApiBase, true, 'inputmode="url" autocapitalize="none"')}
+    <div class="settings-section">
+      <h3>${escapeHtml(t("departmentApis"))}</h3>
+      <p>${escapeHtml(t("departmentApisHint"))}</p>
+      ${departments.map((department) => field(
+        `api_${department.id}`,
+        `${department.icon} ${departmentDisplayName(department)}`,
+        "url",
+        state.departmentApiUrls[department.id] || "",
+        false,
+        'inputmode="url" autocapitalize="none" placeholder="https://..."'
+      )).join("")}
+    </div>
+    <p class="settings-sync-note">${escapeHtml(t("autoSync"))}</p>`;
+  $("settingsDialog").showModal();
+}
+
+async function saveSettings(event) {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData($("settingsForm")));
+  const defaultApi = normalizeApiUrl(data.defaultApi);
+  if (!defaultApi) {
+    showToast(t("invalidApiUrl"), "error", 5000);
+    return;
+  }
+
+  const overrides = {};
+  for (const department of departments) {
+    const raw = String(data[`api_${department.id}`] || "").trim();
+    if (!raw) continue;
+    const normalized = normalizeApiUrl(raw);
+    if (!normalized) {
+      showToast(`${departmentDisplayName(department)}: ${t("invalidApiUrl")}`, "error", 5000);
+      return;
+    }
+    if (normalized !== defaultApi) overrides[department.id] = normalized;
+  }
+
+  state.defaultApiBase = defaultApi;
+  state.departmentApiUrls = overrides;
+  localStorage.setItem("wm-api-default", defaultApi);
+  localStorage.setItem("wm-department-api-urls", JSON.stringify(overrides));
+  $("settingsDialog").close();
+  renderDepartmentButton();
+  renderDepartmentOptions();
+  showToast(t("settingsSaved"), "success");
+  await loadAll();
+}
+
+function readDepartmentApiUrls() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem("wm-department-api-urls") || "{}");
+    const result = {};
+    for (const department of departments) {
+      const normalized = normalizeApiUrl(parsed?.[department.id]);
+      if (normalized) result[department.id] = normalized;
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function normalizeApiUrl(value) {
+  const candidate = String(value || "").trim().replace(/\/+$/, "");
+  if (!candidate) return "";
+  try {
+    const url = new URL(candidate);
+    if (!["http:", "https:"].includes(url.protocol) || !url.hostname || url.username || url.password) return "";
+    return url.origin;
+  } catch {
+    return "";
+  }
+}
+
+function getApiBase(departmentId = state.departmentId) {
+  return state.departmentApiUrls[departmentId] || state.defaultApiBase;
+}
+
+function hasDedicatedDepartmentApi(departmentId = state.departmentId) {
+  return Boolean(state.departmentApiUrls[departmentId]);
+}
+
+function startAutomaticSync() {
+  setInterval(() => {
+    if (!document.hidden && !state.departmentDialogRequired) loadAll({ silent: true });
+  }, 60000);
+}
+
 function field(name, label, type, value, required = false, extra = "") {
   return `<label class="field-label">${escapeHtml(label)}
-    <input class="field-input" name="${name}" type="${type}" value="${escapeAttr(String(value))}" ${required ? "required" : ""} ${extra} />
+    <input class="field-input" name="${name}" type="${type}" value="${escapeAttr(String(value ?? ""))}" ${required ? "required" : ""} ${extra} />
   </label>`;
 }
 
@@ -533,16 +972,7 @@ function textareaField(name, label, value) {
 function selectField(name, label, values, selected) {
   return `<label class="field-label">${escapeHtml(label)}
     <select class="field-select" name="${name}">
-      ${values.map((v) => `<option value="${escapeAttr(v)}" ${v === selected ? "selected" : ""}>${escapeHtml(v)}</option>`).join("")}
-    </select>
-  </label>`;
-}
-
-function selectObjectField(name, label, values, selected, required = false) {
-  return `<label class="field-label">${escapeHtml(label)}
-    <select class="field-select" name="${name}" ${required ? "required" : ""}>
-      <option value="">—</option>
-      ${values.map((v) => `<option value="${v.value}" ${Number(v.value) === Number(selected) ? "selected" : ""}>${escapeHtml(v.label)}</option>`).join("")}
+      ${values.map((value) => `<option value="${escapeAttr(value)}" ${value === selected ? "selected" : ""}>${escapeHtml(value)}</option>`).join("")}
     </select>
   </label>`;
 }
@@ -553,7 +983,9 @@ function setConnectionState(online) {
   $("statusText").textContent = online ? t("online") : t("offline");
 }
 
-function showLoading(show) { $("loading").classList.toggle("hidden", !show); }
+function showLoading(show) {
+  $("loading").classList.toggle("hidden", !show);
+}
 
 let toastTimer;
 function showToast(message, type = "", duration = 3200) {
@@ -564,24 +996,29 @@ function showToast(message, type = "", duration = 3200) {
   toastTimer = setTimeout(() => toast.classList.add("hidden"), duration);
 }
 
-function emptyHtml() { return `<div class="empty">${t("empty")}</div>`; }
+function emptyHtml() {
+  return `<div class="empty">${t("empty")}</div>`;
+}
 
 function formatDate(value) {
   if (!value) return "—";
-  const date = new Date(`${value}T00:00:00`);
+  const normalized = String(value).slice(0, 10);
+  const date = new Date(`${normalized}T00:00:00`);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat("en-US", { month: "2-digit", day: "2-digit", year: "2-digit" }).format(date);
 }
 
 function toDateInput(value) {
-  if (!value) return "";
-  return String(value).slice(0, 10);
+  return value ? String(value).slice(0, 10) : "";
 }
 
 function escapeHtml(value = "") {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char]));
 }
-function escapeAttr(value = "") { return escapeHtml(value); }
+
+function escapeAttr(value = "") {
+  return escapeHtml(value);
+}
 
 async function registerServiceWorker() {
   if ("serviceWorker" in navigator) {

@@ -4,20 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
-  <meta name="description" content="Warehouse Manager Cloud mobile web app" />
+  <meta name="description" content="Warehouse Manager Cloud mobile web app with department separation" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="styles.css" />
-  <title>Warehouse Manager Web 0.2</title>
+  <title>Warehouse Manager Web 0.3</title>
 </head>
 <body>
   <div id="app">
     <header class="app-header">
-      <div>
-        <p class="eyebrow">DUTCH-WAY DELI</p>
+      <div class="header-copy">
+        <p class="eyebrow">DUTCH-WAY</p>
         <h1 id="appTitle">Менеджер склада</h1>
         <p id="subtitle" class="subtitle">Облачный учёт сроков и запасов</p>
+        <button id="departmentButton" class="department-button" type="button" title="Сменить отдел">
+          <span aria-hidden="true">🥪</span><span>Дели</span><small>общая БД</small>
+        </button>
       </div>
 
       <div class="header-actions">
@@ -26,6 +29,7 @@
           <span id="statusText">Оффлайн</span>
         </button>
         <button id="langButton" class="icon-button" type="button">EN</button>
+        <button id="settingsButton" class="icon-button" type="button" title="Настройки">⚙</button>
         <button id="refreshButton" class="icon-button" type="button" title="Обновить">↻</button>
       </div>
     </header>
@@ -38,7 +42,7 @@
         <article class="stat-card danger"><span id="expiredLabel">Просрочено</span><strong id="expiredCount">0</strong></article>
       </section>
 
-      <nav class="tabs" aria-label="Разделы">
+      <nav id="tabs" class="tabs" aria-label="Разделы">
         <button class="tab active" data-tab="batches" id="batchesTab">Сроки</button>
         <button class="tab" data-tab="products" id="productsTab">Товары</button>
         <button class="tab" data-tab="pizza" id="pizzaTab">Пицца</button>
@@ -59,7 +63,7 @@
       </section>
 
       <section id="productsView" class="view">
-        <div class="toolbar">
+        <div class="toolbar toolbar-two">
           <input id="productSearch" class="search" type="search" placeholder="Поиск по товарам..." />
           <button id="addProductButton" class="primary-button" type="button">+ Товар</button>
         </div>
@@ -67,7 +71,7 @@
       </section>
 
       <section id="pizzaView" class="view">
-        <div class="toolbar">
+        <div class="toolbar toolbar-two">
           <input id="pizzaSearch" class="search" type="search" placeholder="Поиск по пицце..." />
           <button id="addPizzaButton" class="primary-button" type="button">+ Товар</button>
         </div>
@@ -77,10 +81,26 @@
 
     <div id="loading" class="loading hidden" role="status">
       <div class="spinner"></div>
-      <span id="loadingText">Загрузка...</span>
+      <span id="loadingText">Синхронизация...</span>
     </div>
 
     <div id="toast" class="toast hidden" role="alert"></div>
+
+    <dialog id="departmentDialog" class="dialog department-dialog">
+      <div class="department-dialog-body">
+        <div class="dialog-header">
+          <div>
+            <h2 id="departmentTitle">Выберите отдел</h2>
+            <p id="departmentHint">Будут показаны только товары и сроки выбранного отдела.</p>
+          </div>
+        </div>
+        <div id="departmentGrid" class="department-grid"></div>
+        <div class="department-footer">
+          <span id="departmentRemembered">Последний выбранный отдел будет выделен.</span>
+          <button id="departmentCancelButton" class="secondary-button hidden" type="button">Отмена</button>
+        </div>
+      </div>
+    </dialog>
 
     <dialog id="formDialog" class="dialog">
       <form id="entityForm" method="dialog">
@@ -92,6 +112,20 @@
         <div class="dialog-actions">
           <button id="cancelButton" class="secondary-button" type="button">Отмена</button>
           <button id="saveButton" class="primary-button" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="settingsDialog" class="dialog settings-dialog">
+      <form id="settingsForm" method="dialog">
+        <div class="dialog-header">
+          <h2 id="settingsTitle">Настройки подключения</h2>
+          <button id="closeSettingsButton" class="close-button" type="button" aria-label="Закрыть">×</button>
+        </div>
+        <div id="settingsFields" class="form-fields"></div>
+        <div class="dialog-actions">
+          <button id="settingsCancelButton" class="secondary-button" type="button">Отмена</button>
+          <button id="settingsSaveButton" class="primary-button" type="submit">Сохранить</button>
         </div>
       </form>
     </dialog>

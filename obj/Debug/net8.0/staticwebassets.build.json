@@ -1,6 +1,6 @@
 {
   "Version": 1,
-  "Hash": "k0iARCPyJ1//B4rt/oNtZuBUaBIffOqgQt7++S5LIaI=",
+  "Hash": "7RJnIT9un7GZmVGDVg6gFD79wSTBSPEGeV7C0D+IdNQ=",
   "Source": "WarehouseManagerWeb",
   "BasePath": "_content/WarehouseManagerWeb",
   "Mode": "Default",
@@ -10,17 +10,17 @@
     {
       "Name": "WarehouseManagerWeb\\wwwroot",
       "Source": "WarehouseManagerWeb",
-      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\",
+      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\",
       "BasePath": "_content/WarehouseManagerWeb",
       "Pattern": "**"
     }
   ],
   "Assets": [
     {
-      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\app.js",
+      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\app.js",
       "SourceId": "WarehouseManagerWeb",
       "SourceType": "Discovered",
-      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\",
+      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\",
       "BasePath": "_content/WarehouseManagerWeb",
       "RelativePath": "app.js",
       "AssetKind": "All",
@@ -36,10 +36,10 @@
       "OriginalItemSpec": "wwwroot\\app.js"
     },
     {
-      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\icons\\icon-192.png",
+      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\icons\\icon-192.png",
       "SourceId": "WarehouseManagerWeb",
       "SourceType": "Discovered",
-      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\",
+      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\",
       "BasePath": "_content/WarehouseManagerWeb",
       "RelativePath": "icons/icon-192.png",
       "AssetKind": "All",
@@ -55,10 +55,10 @@
       "OriginalItemSpec": "wwwroot\\icons\\icon-192.png"
     },
     {
-      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\icons\\icon-512-maskable.png",
+      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\icons\\icon-512-maskable.png",
       "SourceId": "WarehouseManagerWeb",
       "SourceType": "Discovered",
-      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\",
+      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\",
       "BasePath": "_content/WarehouseManagerWeb",
       "RelativePath": "icons/icon-512-maskable.png",
       "AssetKind": "All",
@@ -74,10 +74,10 @@
       "OriginalItemSpec": "wwwroot\\icons\\icon-512-maskable.png"
     },
     {
-      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\icons\\icon-512.png",
+      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\icons\\icon-512.png",
       "SourceId": "WarehouseManagerWeb",
       "SourceType": "Discovered",
-      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\",
+      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\",
       "BasePath": "_content/WarehouseManagerWeb",
       "RelativePath": "icons/icon-512.png",
       "AssetKind": "All",
@@ -93,10 +93,10 @@
       "OriginalItemSpec": "wwwroot\\icons\\icon-512.png"
     },
     {
-      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\index.html",
+      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\index.html",
       "SourceId": "WarehouseManagerWeb",
       "SourceType": "Discovered",
-      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\",
+      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\",
       "BasePath": "_content/WarehouseManagerWeb",
       "RelativePath": "index.html",
       "AssetKind": "All",
@@ -112,10 +112,10 @@
       "OriginalItemSpec": "wwwroot\\index.html"
     },
     {
-      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\manifest.webmanifest",
+      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\manifest.webmanifest",
       "SourceId": "WarehouseManagerWeb",
       "SourceType": "Discovered",
-      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\",
+      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\",
       "BasePath": "_content/WarehouseManagerWeb",
       "RelativePath": "manifest.webmanifest",
       "AssetKind": "All",
@@ -131,10 +131,10 @@
       "OriginalItemSpec": "wwwroot\\manifest.webmanifest"
     },
     {
-      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\styles.css",
+      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\styles.css",
       "SourceId": "WarehouseManagerWeb",
       "SourceType": "Discovered",
-      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\",
+      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\",
       "BasePath": "_content/WarehouseManagerWeb",
       "RelativePath": "styles.css",
       "AssetKind": "All",
@@ -150,10 +150,10 @@
       "OriginalItemSpec": "wwwroot\\styles.css"
     },
     {
-      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\sw.js",
+      "Identity": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\sw.js",
       "SourceId": "WarehouseManagerWeb",
       "SourceType": "Discovered",
-      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\wwwroot\\",
+      "ContentRoot": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\wwwroot\\",
       "BasePath": "_content/WarehouseManagerWeb",
       "RelativePath": "sw.js",
       "AssetKind": "All",

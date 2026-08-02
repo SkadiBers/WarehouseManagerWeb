@@ -13,11 +13,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\WarehouseManagerWeb.csproj",
+      "projectUniqueName": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\WarehouseManagerWeb.csproj",
       "projectName": "WarehouseManagerWeb",
-      "projectPath": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\WarehouseManagerWeb.csproj",
+      "projectPath": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\WarehouseManagerWeb.csproj",
       "packagesPath": "K:\\Users\\Vadim\\.nuget\\packages\\",
-      "outputPath": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_2\\obj\\",
+      "outputPath": "K:\\Users\\Vadim\\OneDrive\\Desktop\\WarehouseManagerWeb_ASPNET_0_3\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "K:\\Users\\Vadim\\AppData\\Roaming\\NuGet\\NuGet.Config"

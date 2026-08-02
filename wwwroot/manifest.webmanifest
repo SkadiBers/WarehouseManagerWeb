@@ -1,7 +1,7 @@
 {
   "name": "Warehouse Manager Cloud",
   "short_name": "Warehouse",
-  "description": "Mobile inventory and expiry tracking for Dutch-Way Deli",
+  "description": "Mobile cloud inventory and expiry tracking with isolated store departments",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

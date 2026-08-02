@@ -277,3 +277,156 @@ h1 { margin: 0; font-size: clamp(1.65rem, 4vw, 2.5rem); line-height: 1.1; }
   .card-actions { flex-wrap: wrap; }
   .card-action { min-width: 42%; }
 }
+
+/* Warehouse Manager Web 0.3 — departments */
+.header-copy { min-width: 0; }
+.department-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 11px;
+  min-height: 38px;
+  padding: 7px 11px;
+  border: 1px solid rgba(96,165,250,.45);
+  border-radius: 11px;
+  background: rgba(37,99,235,.16);
+  color: #dbeafe;
+  font-weight: 850;
+}
+.department-button:hover { background: rgba(37,99,235,.28); }
+.department-button small {
+  padding-left: 8px;
+  border-left: 1px solid rgba(147,197,253,.28);
+  color: #93c5fd;
+  font-size: .68rem;
+  font-weight: 750;
+}
+.toolbar-two { grid-template-columns: minmax(0, 1fr) auto; }
+.tabs.two-tabs { grid-template-columns: repeat(2, 1fr); }
+
+.department-dialog { width: min(760px, calc(100% - 24px)); }
+.department-dialog-body { padding: 22px; }
+.department-dialog .dialog-header { margin-bottom: 15px; }
+.department-dialog .dialog-header p {
+  margin: 7px 0 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.department-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.department-card {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  align-items: center;
+  min-height: 80px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  text-align: left;
+  color: var(--text);
+  background: var(--surface-2);
+}
+.department-card:hover { border-color: #60a5fa; transform: translateY(-1px); }
+.department-card.selected {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(96,165,250,.15);
+  background: rgba(37,99,235,.2);
+}
+.department-icon {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: rgba(255,255,255,.055);
+  font-size: 1.7rem;
+}
+.department-name { font-weight: 900; line-height: 1.25; }
+.department-mode { color: var(--muted); font-size: .73rem; margin-top: 3px; }
+.department-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+  margin-top: 17px;
+  color: var(--muted);
+  font-size: .78rem;
+}
+
+.settings-dialog { width: min(650px, calc(100% - 24px)); }
+.settings-section {
+  display: grid;
+  gap: 12px;
+  margin-top: 3px;
+  padding-top: 15px;
+  border-top: 1px solid var(--border);
+}
+.settings-section h3 { margin: 0; }
+.settings-section p { margin: -3px 0 2px; color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.settings-sync-note {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(34,197,94,.28);
+  border-radius: 10px;
+  background: rgba(21,128,61,.12);
+  color: #bbf7d0;
+  font-size: .8rem;
+}
+
+.product-picker-label { position: relative; }
+.product-suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 15;
+  max-height: 270px;
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: #111d30;
+  box-shadow: var(--shadow);
+}
+.product-suggestion {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+}
+.product-suggestion:hover,
+.product-suggestion:focus { background: rgba(37,99,235,.24); outline: none; }
+.product-suggestion strong { overflow: hidden; text-overflow: ellipsis; }
+.product-suggestion span { flex: 0 0 auto; color: var(--muted); font-size: .76rem; }
+.product-suggestion-empty { padding: 14px 10px; color: var(--muted); text-align: center; }
+
+@media (max-width: 760px) {
+  .toolbar-two { grid-template-columns: minmax(0, 1fr) auto; }
+  .department-dialog-body { padding: 17px; }
+}
+
+@media (max-width: 520px) {
+  .department-grid { grid-template-columns: 1fr; }
+  .department-footer { align-items: stretch; flex-direction: column; }
+  .department-footer button { width: 100%; }
+}
+
+@media (max-width: 460px) {
+  .toolbar-two { grid-template-columns: 1fr; }
+  .department-button { width: 100%; justify-content: flex-start; }
+  .department-button small { margin-left: auto; }
+  .settings-dialog .dialog-actions { flex-direction: column-reverse; }
+  .settings-dialog .dialog-actions button { width: 100%; }
+}
