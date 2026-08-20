@@ -1,4 +1,4 @@
-const CACHE = "warehouse-web-0.3";
+const CACHE = "warehouse-web-0.6.0";
 const STATIC = [
   "./",
   "./index.html",
@@ -25,7 +25,7 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
 
-  if (event.request.method !== "GET" || (url.origin !== self.location.origin && url.pathname.startsWith("/api/"))) {
+  if (event.request.method !== "GET" || url.pathname.startsWith("/api/")) {
     event.respondWith(fetch(event.request));
     return;
   }

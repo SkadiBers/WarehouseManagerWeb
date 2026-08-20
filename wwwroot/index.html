@@ -9,7 +9,7 @@
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="styles.css" />
-  <title>Warehouse Manager Web 0.3</title>
+  <title>Warehouse Manager Web 0.6.0</title>
 </head>
 <body>
   <div id="app">
@@ -28,6 +28,7 @@
           <span class="status-dot"></span>
           <span id="statusText">Оффлайн</span>
         </button>
+        <button id="barcodeScanButton" class="icon-button" type="button" title="Сканировать штрихкод" aria-label="Сканировать штрихкод">▣</button>
         <button id="langButton" class="icon-button" type="button">EN</button>
         <button id="settingsButton" class="icon-button" type="button" title="Настройки">⚙</button>
         <button id="refreshButton" class="icon-button" type="button" title="Обновить">↻</button>
@@ -56,6 +57,8 @@
             <option value="ok">Нормально</option>
             <option value="soon">Неделя / сегодня</option>
             <option value="expired">Просрочено</option>
+            <option value="confirmed">Проверено</option>
+            <option value="unavailable">Сейчас нет</option>
           </select>
           <button id="addBatchButton" class="primary-button" type="button">+ Партия</button>
         </div>
@@ -128,6 +131,32 @@
           <button id="settingsSaveButton" class="primary-button" type="submit">Сохранить</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="barcodeDialog" class="dialog barcode-dialog">
+      <div class="barcode-dialog-body">
+        <div class="dialog-header">
+          <div>
+            <h2 id="barcodeTitle">Сканировать штрихкод</h2>
+            <p id="barcodeHint">Наведите камеру на штрихкод или введите код вручную.</p>
+          </div>
+          <button id="closeBarcodeButton" class="close-button" type="button" aria-label="Закрыть">×</button>
+        </div>
+        <div class="barcode-video-wrap">
+          <video id="barcodeVideo" playsinline muted></video>
+          <div class="barcode-target" aria-hidden="true"></div>
+        </div>
+        <p id="barcodeStatus" class="barcode-status" role="status"></p>
+        <form id="barcodeForm">
+          <label class="field-label"><span id="barcodeManualLabel">Штрихкод</span>
+            <input id="barcodeManualInput" class="field-input" type="text" inputmode="numeric" autocomplete="off" />
+          </label>
+          <div class="dialog-actions">
+            <button id="barcodeCancelButton" class="secondary-button" type="button">Отмена</button>
+            <button id="barcodeUseButton" class="primary-button" type="submit">Использовать код</button>
+          </div>
+        </form>
+      </div>
     </dialog>
 
     <dialog id="confirmDialog" class="dialog confirm-dialog">

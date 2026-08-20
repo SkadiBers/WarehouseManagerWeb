@@ -151,10 +151,20 @@ h1 { margin: 0; font-size: clamp(1.65rem, 4vw, 2.5rem); line-height: 1.1; }
 .data-card.status-today { border-left: 5px solid #dc2626; }
 .data-card.status-soon { border-left: 5px solid #d97706; }
 .data-card.status-ok { border-left: 5px solid #334155; }
+.data-card.status-unavailable {
+  border-left: 5px solid #64748b;
+  background: #111827;
+  color: #cbd5e1;
+}
+.data-card.status-confirmed {
+  border-left: 5px solid #2563eb;
+  background: #0f1d33;
+  color: #dbeafe;
+}
 
 .card-content {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(100px, .7fr));
+  grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(88px, .65fr));
   gap: 12px;
   align-items: center;
   padding: 14px;
@@ -172,6 +182,8 @@ h1 { margin: 0; font-size: clamp(1.65rem, 4vw, 2.5rem); line-height: 1.1; }
 .status-pill.expired, .status-pill.today { background: rgba(220,38,38,.2); color: #fca5a5; }
 .status-pill.soon { background: rgba(217,119,6,.2); color: #fcd34d; }
 .status-pill.ok { background: rgba(51,65,85,.8); color: #cbd5e1; }
+.status-pill.unavailable { background: rgba(100,116,139,.28); color: #e2e8f0; }
+.status-pill.confirmed { background: rgba(37,99,235,.24); color: #bfdbfe; }
 
 .card-actions {
   display: flex;
@@ -190,6 +202,22 @@ h1 { margin: 0; font-size: clamp(1.65rem, 4vw, 2.5rem); line-height: 1.1; }
   font-weight: 750;
 }
 .card-action.delete { background: rgba(185,28,28,.86); }
+.batch-check {
+  flex: 1;
+  min-height: 37px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: 9px;
+  background: #6d28d9;
+  color: white;
+  font-weight: 800;
+  cursor: pointer;
+}
+.batch-check input { width: 19px; height: 19px; accent-color: #22c55e; }
+.batch-check.is-confirmed { background: #1d4ed8; cursor: pointer; }
+.form-hint { margin: 0; color: #bfdbfe; line-height: 1.45; }
 .card-action.quantity { font-size: 1.2rem; max-width: 72px; }
 .quantity-badge { min-width: 72px; text-align: center; font-size: 1.2rem; font-weight: 900; }
 
@@ -216,6 +244,8 @@ h1 { margin: 0; font-size: clamp(1.65rem, 4vw, 2.5rem); line-height: 1.1; }
 .dialog-header h2, .confirm-dialog h2 { margin: 0; }
 .close-button { border: 0; background: transparent; color: var(--muted); font-size: 1.8rem; }
 .form-fields { display: grid; gap: 14px; }
+.field-with-action { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; align-items: end; }
+.compact-button { min-height: 43px; white-space: nowrap; }
 .field-label { display: grid; gap: 6px; font-size: .84rem; font-weight: 750; color: #dbeafe; }
 .field-textarea { padding-top: 10px; min-height: 90px; resize: vertical; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; }
@@ -278,7 +308,7 @@ h1 { margin: 0; font-size: clamp(1.65rem, 4vw, 2.5rem); line-height: 1.1; }
   .card-action { min-width: 42%; }
 }
 
-/* Warehouse Manager Web 0.3 — departments */
+/* Warehouse Manager Web 0.6.0 — reversible expiry confirmation */
 .header-copy { min-width: 0; }
 .department-button {
   display: inline-flex;
@@ -412,8 +442,36 @@ h1 { margin: 0; font-size: clamp(1.65rem, 4vw, 2.5rem); line-height: 1.1; }
 .product-suggestion span { flex: 0 0 auto; color: var(--muted); font-size: .76rem; }
 .product-suggestion-empty { padding: 14px 10px; color: var(--muted); text-align: center; }
 
+.barcode-dialog { width: min(620px, calc(100% - 24px)); }
+.barcode-dialog-body { padding: 20px; }
+.barcode-dialog .dialog-header { align-items: flex-start; }
+.barcode-dialog .dialog-header p { margin: 7px 0 0; color: var(--muted); line-height: 1.4; }
+.barcode-dialog form { padding: 0; }
+.barcode-video-wrap {
+  position: relative;
+  min-height: 220px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: #020617;
+}
+.barcode-video-wrap video { display: block; width: 100%; min-height: 220px; max-height: 360px; object-fit: cover; }
+.barcode-target {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 33%;
+  bottom: 33%;
+  border: 2px solid #60a5fa;
+  border-radius: 10px;
+  box-shadow: 0 0 0 999px rgba(2,6,23,.28);
+  pointer-events: none;
+}
+.barcode-status { min-height: 1.4em; margin: 11px 0 14px; color: var(--muted); font-size: .84rem; }
+
 @media (max-width: 760px) {
   .toolbar-two { grid-template-columns: minmax(0, 1fr) auto; }
+  .field-with-action { grid-template-columns: 1fr; }
   .department-dialog-body { padding: 17px; }
 }
 
