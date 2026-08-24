@@ -9,9 +9,35 @@
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="styles.css" />
-  <title>Warehouse Manager Web 0.6.0</title>
+  <title>Warehouse Manager Web 1.0.0</title>
 </head>
-<body>
+<body class="startup-pending">
+  <div id="startupSplash" class="startup-splash" role="status" aria-live="polite">
+    <div class="startup-orb startup-orb-one" aria-hidden="true"></div>
+    <div class="startup-orb startup-orb-two" aria-hidden="true"></div>
+    <div class="startup-content">
+      <p class="startup-brand">DUTCH-WAY</p>
+      <div class="startup-logo" aria-hidden="true">
+        <div class="startup-logo-glow"></div>
+        <div class="startup-box startup-box-left">
+          <span class="box-face box-top"></span><span class="box-face box-left"></span><span class="box-face box-right"></span>
+        </div>
+        <div class="startup-box startup-box-right">
+          <span class="box-face box-top"></span><span class="box-face box-left"></span><span class="box-face box-right"></span>
+        </div>
+        <div class="startup-box startup-box-top">
+          <span class="box-face box-top"></span><span class="box-face box-left"></span><span class="box-face box-right"></span>
+        </div>
+      </div>
+      <div class="startup-copy">
+        <strong>WAREHOUSE MANAGER</strong>
+        <span id="startupStatus">Подготовка рабочего места</span>
+        <span class="startup-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      </div>
+    </div>
+    <span class="startup-version">1.0.0</span>
+  </div>
+
   <div id="app">
     <header class="app-header">
       <div class="header-copy">
@@ -60,7 +86,10 @@
             <option value="confirmed">Проверено</option>
             <option value="unavailable">Сейчас нет</option>
           </select>
-          <button id="addBatchButton" class="primary-button" type="button">+ Партия</button>
+          <div class="toolbar-actions">
+            <button id="quickReceiveButton" class="secondary-button quick-receive-button" type="button">▣ Поступление</button>
+            <button id="addBatchButton" class="primary-button" type="button">+ Партия</button>
+          </div>
         </div>
         <div id="batchesList" class="card-list"></div>
       </section>
@@ -131,6 +160,16 @@
           <button id="settingsSaveButton" class="primary-button" type="submit">Сохранить</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="photoDialog" class="dialog photo-viewer-dialog">
+      <div class="photo-viewer-body">
+        <div class="dialog-header">
+          <h2 id="photoDialogTitle">Фото товара</h2>
+          <button id="closePhotoButton" class="close-button" type="button" aria-label="Закрыть">×</button>
+        </div>
+        <img id="fullProductPhoto" alt="" />
+      </div>
     </dialog>
 
     <dialog id="barcodeDialog" class="dialog barcode-dialog">

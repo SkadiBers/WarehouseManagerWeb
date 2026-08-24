@@ -1,4 +1,4 @@
-const CACHE = "warehouse-web-0.6.0";
+const CACHE = "warehouse-web-1.0.0";
 const STATIC = [
   "./",
   "./index.html",

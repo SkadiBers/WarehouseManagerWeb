@@ -4,6 +4,8 @@ const DEPARTMENT_MARKER_GLOBAL = /\[\[wm-department:[a-z0-9_-]+\]\]/gi;
 const PRODUCT_NAME_MARKER = /^\[wm:(?<id>[a-z0-9_-]+)\]\s*/i;
 const BARCODE_MARKER = /\[\[wm-barcode:(?<value>[A-Za-z0-9._-]{3,128})\]\]/;
 const BARCODE_MARKER_GLOBAL = /\[\[wm-barcode:[A-Za-z0-9._-]{3,128}\]\]/g;
+const PRICE_MARKER = /\[\[wm-price:(?<value>\d{1,9}(?:\.\d{1,2})?)\]\]/;
+const PRICE_MARKER_GLOBAL = /\[\[wm-price:\d{1,9}(?:\.\d{1,2})?\]\]/g;
 
 const departments = [
   { id: "deli", nameRu: "Дели", nameEn: "Deli", icon: "🥪", supportsPizza: true },
@@ -32,6 +34,8 @@ const state = {
   loadToken: 0,
   departmentDialogRequired: true,
 };
+
+let productPhotoDraft = createEmptyPhotoDraft();
 
 const i18n = {
   ru: {
@@ -74,7 +78,16 @@ const i18n = {
     expiry: "Срок годности",
     quantity: "Количество",
     barcode: "Штрихкод",
+    price: "Цена ($)",
     note: "Заметка",
+    photo: "Фото",
+    choosePhoto: "Сделать или выбрать фото",
+    removePhoto: "Удалить фото",
+    noPhoto: "Фото пока нет",
+    photoHint: "На телефоне можно открыть камеру или выбрать снимок. Программа сама уменьшит файл.",
+    photoPreparing: "Подготавливаю фото…",
+    photoReady: "Фото готово к сохранению",
+    photoInvalid: "Выберите изображение размером не более 25 МБ.",
     product: "Товар",
     name: "Название",
     save: "Сохранить",
@@ -89,12 +102,20 @@ const i18n = {
     dateRequired: "Выберите срок годности.",
     productRequired: "Выберите товар из списка текущего отдела.",
     scanBarcode: "Сканировать штрихкод",
+    quickReceive: "Быстрое поступление по штрихкоду",
+    quickReceiveButton: "▣ Поступление",
+    quickReceiveHint: "Товар найден. Укажите новый срок годности и при необходимости измените цену.",
+    newExpiry: "Новый срок годности",
+    newPrice: "Новая цена ($)",
+    receivedSuccess: "Поступление добавлено. Товар снова в наличии.",
+    receiptDatePast: "Срок годности нового поступления не может быть в прошлом.",
     barcodeHint: "Наведите камеру на штрихкод или введите код вручную.",
     barcodeScanning: "Камера включена. Ищу штрихкод…",
     cameraUnavailable: "Автоматическое распознавание недоступно. Введите код вручную или используйте USB/Bluetooth-сканер.",
     barcodeInvalid: "Штрихкод должен содержать от 3 до 128 букв, цифр, точек, дефисов или подчёркиваний.",
     barcodeNotFound: "Товар с таким штрихкодом в этом отделе не найден.",
     barcodeDuplicate: "Этот штрихкод уже назначен другому товару в данном отделе.",
+    priceInvalid: "Цена должна быть положительным числом, не более двух знаков после запятой.",
     useBarcode: "Использовать код",
     unavailable: "Сейчас нет",
     checkedProduct: "Проверил товар",
@@ -102,8 +123,7 @@ const i18n = {
     checkQuestionWithReplacement: "Подтвердить проверку товара? Найдена более новая активная партия, поэтому эта партия получит статус «Проверено».",
     checkQuestionUnavailable: "Подтвердить проверку товара? Более новая активная партия не найдена, поэтому товар получит статус «Сейчас нет».",
     restoreProduct: "Вернуть товар",
-    restoreProductHint: "Укажите полученное количество и выберите новый срок годности.",
-    restoreQuantityInvalid: "Чтобы вернуть товар, укажите количество больше нуля.",
+    restoreProductHint: "Выберите новый срок годности поступившего товара.",
     wall: "Wall",
     toGo: "To Go",
     cooler: "Cooler",
@@ -122,6 +142,7 @@ const i18n = {
     autoSync: "Автосинхронизация каждые 60 секунд",
     openDepartment: "Открыть отдел",
     changeDepartment: "Сменить отдел",
+    preparing: "Подготовка рабочего места",
   },
   en: {
     title: "Warehouse Manager",
@@ -163,7 +184,16 @@ const i18n = {
     expiry: "Expiry date",
     quantity: "Quantity",
     barcode: "Barcode",
+    price: "Price ($)",
     note: "Note",
+    photo: "Photo",
+    choosePhoto: "Take or choose photo",
+    removePhoto: "Remove photo",
+    noPhoto: "No photo yet",
+    photoHint: "On a phone you can open the camera or choose a picture. The app reduces it automatically.",
+    photoPreparing: "Preparing photo…",
+    photoReady: "Photo is ready to save",
+    photoInvalid: "Choose an image no larger than 25 MB.",
     product: "Product",
     name: "Name",
     save: "Save",
@@ -178,12 +208,20 @@ const i18n = {
     dateRequired: "Choose an expiry date.",
     productRequired: "Choose a product from the current department list.",
     scanBarcode: "Scan barcode",
+    quickReceive: "Quick receipt by barcode",
+    quickReceiveButton: "▣ Receipt",
+    quickReceiveHint: "Product found. Enter the new expiry date and change the price if needed.",
+    newExpiry: "New expiry date",
+    newPrice: "New price ($)",
+    receivedSuccess: "Receipt added. The product is available again.",
+    receiptDatePast: "The expiry date for a new receipt cannot be in the past.",
     barcodeHint: "Point the camera at a barcode or enter the code manually.",
     barcodeScanning: "Camera is active. Looking for a barcode…",
     cameraUnavailable: "Automatic scanning is unavailable. Enter the code manually or use a USB/Bluetooth scanner.",
     barcodeInvalid: "A barcode must contain 3 to 128 letters, digits, dots, hyphens or underscores.",
     barcodeNotFound: "No product with this barcode was found in the current department.",
     barcodeDuplicate: "This barcode is already assigned to another product in this department.",
+    priceInvalid: "Price must be a positive number with no more than two decimal places.",
     useBarcode: "Use code",
     unavailable: "Unavailable",
     checkedProduct: "Product checked",
@@ -191,8 +229,7 @@ const i18n = {
     checkQuestionWithReplacement: "Confirm that you checked this product? A newer active batch was found, so this batch will be marked as checked.",
     checkQuestionUnavailable: "Confirm that you checked this product? No newer active batch was found, so the product will be marked as currently unavailable.",
     restoreProduct: "Return product",
-    restoreProductHint: "Enter the received quantity and choose the new expiry date.",
-    restoreQuantityInvalid: "Enter a quantity greater than zero to return the product.",
+    restoreProductHint: "Choose the new expiry date for the received product.",
     wall: "Wall",
     toGo: "To Go",
     cooler: "Cooler",
@@ -211,19 +248,34 @@ const i18n = {
     autoSync: "Automatic sync every 60 seconds",
     openDepartment: "Open department",
     changeDepartment: "Change department",
+    preparing: "Preparing your workspace",
   }
 };
 
 const $ = (id) => document.getElementById(id);
 const t = (key) => i18n[state.lang][key] ?? key;
 
-window.addEventListener("DOMContentLoaded", () => {
+window.addEventListener("DOMContentLoaded", async () => {
   bindEvents();
   applyLanguage();
   registerServiceWorker();
-  openDepartmentDialog(true);
   startAutomaticSync();
+  await finishStartupSplash();
+  openDepartmentDialog(true);
 });
+
+async function finishStartupSplash() {
+  const splash = $("startupSplash");
+  if (!splash) return;
+
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  await new Promise((resolve) => setTimeout(resolve, reduceMotion ? 80 : 1080));
+  document.body.classList.remove("startup-pending");
+  document.body.classList.add("app-ready");
+  splash.classList.add("leaving");
+  await new Promise((resolve) => setTimeout(resolve, reduceMotion ? 0 : 360));
+  splash.remove();
+}
 
 function bindEvents() {
   document.querySelectorAll(".tab").forEach((button) => {
@@ -235,6 +287,7 @@ function bindEvents() {
   $("langButton").addEventListener("click", toggleLanguage);
   $("settingsButton").addEventListener("click", openSettingsDialog);
   $("barcodeScanButton").addEventListener("click", scanForProduct);
+  $("quickReceiveButton").addEventListener("click", scanForProduct);
   $("departmentButton").addEventListener("click", () => openDepartmentDialog(false));
 
   $("batchSearch").addEventListener("input", renderBatches);
@@ -249,6 +302,11 @@ function bindEvents() {
   $("entityForm").addEventListener("submit", saveForm);
   $("cancelButton").addEventListener("click", closeForm);
   $("closeDialogButton").addEventListener("click", closeForm);
+  $("closePhotoButton").addEventListener("click", closePhotoViewer);
+  $("photoDialog").addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closePhotoViewer();
+  });
 
   $("departmentDialog").addEventListener("cancel", (event) => {
     if (state.departmentDialogRequired) event.preventDefault();
@@ -284,6 +342,7 @@ function bindEvents() {
 
 function applyLanguage() {
   document.documentElement.lang = state.lang;
+  if ($("startupStatus")) $("startupStatus").textContent = t("preparing");
   $("appTitle").textContent = t("title");
   $("subtitle").textContent = t("subtitle");
   $("productsLabel").textContent = t("products");
@@ -297,6 +356,7 @@ function applyLanguage() {
   $("productSearch").placeholder = t("searchProduct");
   $("pizzaSearch").placeholder = t("searchPizza");
   $("addBatchButton").textContent = t("addBatch");
+  $("quickReceiveButton").textContent = t("quickReceiveButton");
   $("addProductButton").textContent = t("addProduct");
   $("addPizzaButton").textContent = t("addPizza");
   $("loadingText").textContent = t("loading");
@@ -307,8 +367,8 @@ function applyLanguage() {
   $("confirmOk").textContent = t("confirmCheckButton");
   $("langButton").textContent = state.lang === "ru" ? "EN" : "RU";
   $("settingsButton").title = t("settings");
-  $("barcodeScanButton").title = t("scanBarcode");
-  $("barcodeScanButton").setAttribute("aria-label", t("scanBarcode"));
+  $("barcodeScanButton").title = t("quickReceive");
+  $("barcodeScanButton").setAttribute("aria-label", t("quickReceive"));
   $("refreshButton").title = t("loading");
   $("departmentTitle").textContent = t("chooseDepartment");
   $("departmentHint").textContent = t("chooseDepartmentHint");
@@ -413,7 +473,7 @@ function applyDepartmentUi() {
   $("tabs").classList.toggle("two-tabs", !supportsPizza);
   if (!supportsPizza && state.activeTab === "pizza") switchTab("batches");
   renderDepartmentButton();
-  document.title = `Warehouse Manager Web 0.6.0 — ${department.nameEn}`;
+  document.title = `Warehouse Manager Web 1.0.0 — ${department.nameEn}`;
 }
 
 function renderDepartmentButton() {
@@ -474,7 +534,7 @@ async function loadAll(options = {}) {
     }
 
     state.pizza = requestedDepartment.supportsPizza
-      ? (Array.isArray(rawPizza) ? rawPizza : []).map((item) => ({ ...item, quantity: Math.max(0, Number(item.quantity) || 0) }))
+      ? (Array.isArray(rawPizza) ? rawPizza : []).map(normalizePizza)
       : [];
 
     setConnectionState(health);
@@ -495,11 +555,14 @@ async function fetchJson(path, options = {}) {
   const { timeout: timeoutMs = 30000, allowEmpty = false, baseUrl = getApiBase(), headers = {}, ...fetchOptions } = options;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const requestHeaders = { ...headers };
+  if (fetchOptions.body && !(fetchOptions.body instanceof FormData) && !requestHeaders["Content-Type"])
+    requestHeaders["Content-Type"] = "application/json";
 
   try {
     const response = await fetch(`${baseUrl}${path}`, {
       ...fetchOptions,
-      headers: { "Content-Type": "application/json", ...headers },
+      headers: requestHeaders,
       signal: controller.signal,
     });
 
@@ -529,7 +592,10 @@ function normalizeProduct(product) {
     location: String(product?.location ?? ""),
     note: removeProductMetadata(storedNote),
     barcode: extractBarcode(storedNote),
+    price: extractPrice(storedNote),
     departmentId: extractDepartmentId(storedNote, storedName),
+    hasPhoto: Boolean(product?.hasPhoto),
+    photoUpdatedAt: product?.photoUpdatedAt || null,
   };
 }
 
@@ -543,6 +609,17 @@ function normalizeBatch(batch) {
     quantity: Math.max(0, Number(batch?.quantity) || 0),
     daysLeft: Number(batch?.daysLeft) || 0,
     expiryDate: String(batch?.expiryDate ?? ""),
+  };
+}
+
+function normalizePizza(item) {
+  const storedName = String(item?.name ?? "");
+  return {
+    ...item,
+    id: Number(item?.id),
+    // Hide metadata accidentally written by the short-lived 0.7.0 pizza UI.
+    name: removeProductMetadata(storedName),
+    quantity: Math.max(0, Number(item?.quantity) || 0),
   };
 }
 
@@ -560,13 +637,20 @@ function extractBarcode(storedNote) {
   return String(storedNote || "").match(BARCODE_MARKER)?.groups?.value || "";
 }
 
+function extractPrice(storedNote) {
+  const value = String(storedNote || "").match(PRICE_MARKER)?.groups?.value;
+  return value === undefined ? null : Number(value);
+}
+
 function normalizeBarcode(value) {
   const candidate = String(value || "").trim().replace(/\s+/g, "");
   return /^[A-Za-z0-9._-]{3,128}$/.test(candidate) ? candidate : "";
 }
 
 function removeProductMetadata(value) {
-  return removeDepartmentMarker(String(value || "").replace(BARCODE_MARKER_GLOBAL, "")).trim();
+  return removeDepartmentMarker(String(value || "")
+    .replace(BARCODE_MARKER_GLOBAL, "")
+    .replace(PRICE_MARKER_GLOBAL, "")).trim();
 }
 
 function removeProductNameMarker(value) {
@@ -578,12 +662,13 @@ function encodeProductName(departmentId, visibleName) {
   return departmentId === "deli" ? cleanName : `[wm:${departmentId}] ${cleanName}`;
 }
 
-function encodeProductNote(departmentId, visibleNote, barcode, includeDepartmentMarker) {
+function encodeProductNote(departmentId, visibleNote, barcode, price, includeDepartmentMarker) {
   const lines = [];
   const cleanNote = removeProductMetadata(visibleNote);
   const normalizedBarcode = normalizeBarcode(barcode);
   if (cleanNote) lines.push(cleanNote);
   if (normalizedBarcode) lines.push(`[[wm-barcode:${normalizedBarcode}]]`);
+  if (price !== null) lines.push(`[[wm-price:${Number(price).toFixed(2)}]]`);
   if (includeDepartmentMarker) lines.push(`[[wm-department:${departmentId}]]`);
   return lines.join("\n");
 }
@@ -612,8 +697,8 @@ function renderBatches() {
 
   const rows = state.batches
     .filter((item) => {
-      const barcode = state.products.find((product) => Number(product.id) === Number(item.productId))?.barcode || "";
-      const matchText = `${item.productName ?? ""} ${item.location ?? ""} ${barcode}`.toLowerCase().includes(query);
+      const product = state.products.find((candidate) => Number(candidate.id) === Number(item.productId));
+      const matchText = `${item.productName ?? ""} ${item.location ?? ""} ${product?.barcode || ""} ${product?.price ?? ""}`.toLowerCase().includes(query);
       const status = getBatchStatus(item);
       const matchFilter =
         filter === "all" ||
@@ -633,6 +718,7 @@ function renderBatches() {
 
 function batchCard(item) {
   const status = getBatchStatus(item);
+  const product = state.products.find((candidate) => Number(candidate.id) === Number(item.productId));
   const canConfirm = Number(item.quantity) > 0 && Number(item.daysLeft) <= 0;
   const isConfirmed = Number(item.quantity) <= 0;
   return `
@@ -643,7 +729,8 @@ function batchCard(item) {
           <span class="status-pill ${status.pill}">${status.label}</span>
         </div>
         <div><span class="meta-label">${t("daysLeft")}</span><span class="meta-value">${item.daysLeft}</span></div>
-        <div><span class="meta-label">${t("quantity")}</span><span class="meta-value">${item.quantity}</span></div>
+        <div><span class="meta-label">${t("barcode")}</span><span class="meta-value">${escapeHtml(product?.barcode || "—")}</span></div>
+        <div><span class="meta-label">${t("price")}</span><span class="meta-value">${formatPrice(product?.price)}</span></div>
         <div><span class="meta-label">${t("storage")}</span><span class="meta-value">${escapeHtml(item.location || "—")}</span></div>
         <div><span class="meta-label">${t("expiry")}</span><span class="meta-value">${formatDate(item.expiryDate)}</span></div>
       </div>
@@ -662,21 +749,28 @@ function batchCard(item) {
 function renderProducts() {
   const query = $("productSearch").value.trim().toLowerCase();
   const rows = state.products
-    .filter((item) => `${item.name ?? ""} ${item.location ?? ""} ${item.note ?? ""} ${item.barcode ?? ""}`.toLowerCase().includes(query))
+    .filter((item) => `${item.name ?? ""} ${item.location ?? ""} ${item.note ?? ""} ${item.barcode ?? ""} ${item.price ?? ""}`.toLowerCase().includes(query))
     .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
 
   $("productsList").innerHTML = rows.length ? rows.map(productCard).join("") : emptyHtml();
 }
 
 function productCard(item) {
+  const photo = item.hasPhoto
+    ? `<button class="product-photo-button" type="button" data-action="view-product-photo" data-id="${item.id}" aria-label="${escapeAttr(t("photo"))}">
+         <img src="${escapeAttr(productPhotoUrl(item, true))}" alt="" loading="lazy" decoding="async" />
+       </button>`
+    : `<div class="product-photo-placeholder" aria-hidden="true"><span>▧</span><small>${escapeHtml(t("noPhoto"))}</small></div>`;
   return `
-    <article class="data-card">
-      <div class="card-content">
+    <article class="data-card product-card">
+      <div class="card-content product-card-content">
+        <div class="product-photo-cell">${photo}</div>
         <div class="card-main">
           <h3>${escapeHtml(item.name)}</h3>
           <p>${escapeHtml(item.note || "—")}</p>
         </div>
         <div><span class="meta-label">${t("barcode")}</span><span class="meta-value">${escapeHtml(item.barcode || "—")}</span></div>
+        <div><span class="meta-label">${t("price")}</span><span class="meta-value">${formatPrice(item.price)}</span></div>
         <div><span class="meta-label">${t("storage")}</span><span class="meta-value">${escapeHtml(item.location || "—")}</span></div>
       </div>
       <div class="card-actions">
@@ -734,7 +828,7 @@ function hasNewerActiveBatch(item) {
     Number(candidate.id) !== Number(item.id) &&
     Number(candidate.productId) === Number(item.productId) &&
     Number(candidate.quantity) > 0 &&
-    (parseExpiryDate(candidate.expiryDate)?.getTime() ?? 0) > expiryDate.getTime());
+    (parseExpiryDate(candidate.expiryDate)?.getTime() ?? 0) >= expiryDate.getTime());
 }
 
 function handleCardAction(event) {
@@ -747,6 +841,7 @@ function handleCardAction(event) {
     "confirm-batch": () => confirmBatchCheck(id),
     "delete-batch": () => deleteEntity("batch", id),
     "open-product": () => openProductForm(id),
+    "view-product-photo": () => openProductPhoto(id),
     "delete-product": () => deleteEntity("product", id),
     "pizza-minus": () => changePizza(id, -1),
     "pizza-plus": () => changePizza(id, 1),
@@ -759,6 +854,7 @@ function handleCardAction(event) {
 
 function openProductForm(id = null) {
   const item = id ? state.products.find((product) => Number(product.id) === Number(id)) : null;
+  resetProductPhotoDraft(Boolean(item?.hasPhoto));
   state.formMode = "product";
   state.editing = item || null;
   $("dialogTitle").textContent = item ? t("edit") : t("addProduct");
@@ -768,14 +864,174 @@ function openProductForm(id = null) {
       ${field("barcode", t("barcode"), "text", item?.barcode || "", false, 'inputmode="numeric" autocomplete="off"')}
       <button id="scanProductBarcode" class="secondary-button compact-button" type="button">${escapeHtml(t("scanBarcode"))}</button>
     </div>
+    ${field("price", t("price"), "number", item?.price ?? "", false, 'min="0" max="999999999.99" step="0.01" inputmode="decimal"')}
     ${selectField("location", t("storage"), ["Wall", "To Go", "Cooler"], item?.location || "Wall")}
+    ${productPhotoEditor(item)}
     ${textareaField("note", t("note"), item?.note || "")}
   `;
   $("scanProductBarcode").addEventListener("click", () => startBarcodeScanner((barcode) => {
     const input = $("entityForm").elements.namedItem("barcode");
     if (input) input.value = barcode;
   }));
+  bindProductPhotoEditor(item);
   $("formDialog").showModal();
+}
+
+function createEmptyPhotoDraft(hadPhoto = false) {
+  return { photo: null, thumbnail: null, objectUrl: "", remove: false, hadPhoto };
+}
+
+function resetProductPhotoDraft(hadPhoto = false) {
+  if (productPhotoDraft.objectUrl) URL.revokeObjectURL(productPhotoDraft.objectUrl);
+  productPhotoDraft = createEmptyPhotoDraft(hadPhoto);
+}
+
+function productPhotoUrl(product, thumbnail = false) {
+  const version = encodeURIComponent(product?.photoUpdatedAt || "0");
+  const size = thumbnail ? "thumbnail=true&" : "";
+  return `${getApiBase()}/api/products/${Number(product.id)}/photo?${size}v=${version}`;
+}
+
+function productPhotoEditor(item) {
+  const hasPhoto = Boolean(item?.hasPhoto);
+  return `
+    <div class="product-photo-editor">
+      <div class="product-photo-preview-wrap">
+        <span id="productPhotoPlaceholder" class="${hasPhoto ? "hidden" : ""}">${escapeHtml(t("noPhoto"))}</span>
+        <img id="productPhotoPreview" class="${hasPhoto ? "" : "hidden"}"
+             ${hasPhoto ? `src="${escapeAttr(productPhotoUrl(item))}"` : ""} alt="" />
+      </div>
+      <div class="product-photo-controls">
+        <input id="productPhotoInput" class="hidden" type="file" accept="image/*" />
+        <button id="chooseProductPhoto" class="secondary-button compact-button" type="button">${escapeHtml(t("choosePhoto"))}</button>
+        <button id="removeProductPhoto" class="danger-button compact-button" type="button" ${hasPhoto ? "" : "disabled"}>${escapeHtml(t("removePhoto"))}</button>
+        <p id="productPhotoStatus">${escapeHtml(t("photoHint"))}</p>
+      </div>
+    </div>`;
+}
+
+function bindProductPhotoEditor(item) {
+  const input = $("productPhotoInput");
+  const choose = $("chooseProductPhoto");
+  const remove = $("removeProductPhoto");
+  const preview = $("productPhotoPreview");
+  const placeholder = $("productPhotoPlaceholder");
+  const status = $("productPhotoStatus");
+  if (!input || !choose || !remove || !preview || !placeholder || !status) return;
+
+  const showEmpty = () => {
+    preview.classList.add("hidden");
+    preview.removeAttribute("src");
+    placeholder.classList.remove("hidden");
+  };
+
+  preview.addEventListener("error", showEmpty);
+  choose.addEventListener("click", () => input.click());
+  input.addEventListener("change", async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    choose.disabled = true;
+    remove.disabled = true;
+    status.textContent = t("photoPreparing");
+
+    try {
+      const prepared = await prepareProductPhoto(file);
+      if (productPhotoDraft.objectUrl) URL.revokeObjectURL(productPhotoDraft.objectUrl);
+      productPhotoDraft.photo = prepared.photo;
+      productPhotoDraft.thumbnail = prepared.thumbnail;
+      productPhotoDraft.objectUrl = URL.createObjectURL(prepared.photo);
+      productPhotoDraft.remove = false;
+      preview.src = productPhotoDraft.objectUrl;
+      preview.classList.remove("hidden");
+      placeholder.classList.add("hidden");
+      remove.disabled = false;
+      status.textContent = t("photoReady");
+    } catch (error) {
+      showToast(`${t("error")}: ${error.message || t("photoInvalid")}`, "error", 6000);
+      status.textContent = t("photoHint");
+      remove.disabled = !(item?.hasPhoto);
+    } finally {
+      choose.disabled = false;
+      input.value = "";
+    }
+  });
+
+  remove.addEventListener("click", () => {
+    if (productPhotoDraft.objectUrl) URL.revokeObjectURL(productPhotoDraft.objectUrl);
+    productPhotoDraft.photo = null;
+    productPhotoDraft.thumbnail = null;
+    productPhotoDraft.objectUrl = "";
+    productPhotoDraft.remove = Boolean(productPhotoDraft.hadPhoto);
+    showEmpty();
+    remove.disabled = true;
+    status.textContent = t("photoHint");
+  });
+}
+
+async function prepareProductPhoto(file) {
+  if (!file.type.startsWith("image/") || file.size <= 0 || file.size > 25_000_000)
+    throw new Error(t("photoInvalid"));
+
+  const image = await decodeProductImage(file);
+  try {
+    let photo = await drawProductImage(image.source, image.width, image.height, 1600, .84);
+    if (photo.size > 2_000_000)
+      photo = await drawProductImage(image.source, image.width, image.height, 1280, .76);
+    const thumbnail = await drawProductImage(image.source, image.width, image.height, 320, .76);
+    if (photo.size > 2_000_000 || thumbnail.size > 250_000)
+      throw new Error(t("photoInvalid"));
+    return { photo, thumbnail };
+  } finally {
+    image.close?.();
+  }
+}
+
+async function decodeProductImage(file) {
+  if ("createImageBitmap" in window) {
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
+    } catch { /* use the image element fallback */ }
+  }
+
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.decoding = "async";
+    image.src = url;
+    await image.decode();
+    return { source: image, width: image.naturalWidth, height: image.naturalHeight };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function drawProductImage(source, width, height, maxDimension, quality) {
+  const scale = Math.min(1, maxDimension / Math.max(width, height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const context = canvas.getContext("2d", { alpha: false });
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) => canvas.toBlob(
+    (blob) => blob ? resolve(blob) : reject(new Error(t("photoInvalid"))),
+    "image/jpeg",
+    quality));
+}
+
+function openProductPhoto(id) {
+  const product = state.products.find((item) => Number(item.id) === Number(id));
+  if (!product?.hasPhoto) return;
+  $("photoDialogTitle").textContent = product.name;
+  $("fullProductPhoto").src = productPhotoUrl(product);
+  $("photoDialog").showModal();
+}
+
+function closePhotoViewer() {
+  $("fullProductPhoto").removeAttribute("src");
+  if ($("photoDialog").open) $("photoDialog").close();
 }
 
 function openBatchForm(id = null, restore = false) {
@@ -793,7 +1049,6 @@ function openBatchForm(id = null, restore = false) {
   $("formFields").innerHTML = `
     ${state.restoringBatch ? `<p class="form-hint">${escapeHtml(t("restoreProductHint"))}</p>` : ""}
     ${productPickerField(item)}
-    ${field("quantity", t("quantity"), "number", state.restoringBatch ? 1 : item?.quantity ?? 1, true, `${state.restoringBatch ? 'min="1"' : 'min="0"'} step="1" inputmode="numeric"`)}
     ${field("expiryDate", t("expiry"), "date", state.restoringBatch ? "" : toDateInput(item?.expiryDate), true)}
   `;
   bindProductPicker(item);
@@ -804,8 +1059,27 @@ function openBatchForm(id = null, restore = false) {
   }
   $("formDialog").showModal();
   setTimeout(() => state.restoringBatch
-    ? $("entityForm").elements.namedItem("quantity")?.focus()
+    ? $("entityForm").elements.namedItem("expiryDate")?.focus()
     : $("productPicker")?.focus(), 50);
+}
+
+function openQuickReceiveForm(product) {
+  if (!product) return;
+  state.formMode = "quickReceive";
+  state.editing = product;
+  state.restoringBatch = false;
+  $("dialogTitle").textContent = t("quickReceive");
+  $("formFields").innerHTML = `
+    <div class="receipt-product-summary">
+      <strong>${escapeHtml(product.name)}</strong>
+      <span>${escapeHtml(product.barcode || "—")} · ${escapeHtml(product.location || "—")}</span>
+    </div>
+    <p class="form-hint">${escapeHtml(t("quickReceiveHint"))}</p>
+    ${field("expiryDate", t("newExpiry"), "date", "", true)}
+    ${field("price", t("newPrice"), "number", product.price ?? "", false, 'min="0" max="999999999.99" step="0.01" inputmode="decimal"')}
+  `;
+  $("formDialog").showModal();
+  setTimeout(() => $("entityForm").elements.namedItem("expiryDate")?.focus(), 50);
 }
 
 function productPickerField(item) {
@@ -898,21 +1172,33 @@ function closeForm() {
   state.formMode = null;
   state.editing = null;
   state.restoringBatch = false;
+  resetProductPhotoDraft();
   if (wasRestoring) renderBatches();
 }
 
 async function saveForm(event) {
   event.preventDefault();
   const data = Object.fromEntries(new FormData($("entityForm")));
+  const completedMode = state.formMode;
+  const completedItem = state.editing;
   showLoading(true);
 
   try {
     if (state.formMode === "product") await saveProduct(data);
     if (state.formMode === "batch") await saveBatch(data);
     if (state.formMode === "pizza") await savePizza(data);
+    if (state.formMode === "quickReceive") await saveQuickReceive(data);
     closeForm();
     await loadAll({ silent: true });
-    showToast(t("success"), "success");
+    if (completedMode === "quickReceive" && completedItem) {
+      switchTab("batches");
+      $("batchSearch").value = completedItem.barcode || completedItem.name || "";
+      $("batchFilter").value = "all";
+      renderBatches();
+      showToast(t("receivedSuccess"), "success", 4200);
+    } else {
+      showToast(t("success"), "success");
+    }
   } catch (error) {
     showToast(`${t("error")}: ${error.message}`, "error", 6000);
   } finally {
@@ -925,6 +1211,7 @@ async function saveProduct(data) {
   const rawBarcode = String(data.barcode || "").trim();
   const barcode = normalizeBarcode(rawBarcode);
   if (rawBarcode && !barcode) throw new Error(t("barcodeInvalid"));
+  const price = parsePriceInput(data.price);
   const duplicate = state.products.find((product) =>
     barcode &&
     Number(product.id) !== Number(state.editing?.id) &&
@@ -934,24 +1221,96 @@ async function saveProduct(data) {
   const path = state.editing ? `/api/products/${state.editing.id}` : "/api/products";
   const useMarkers = !hasDedicatedDepartmentApi();
 
-  await fetchJson(path, {
+  const saved = await fetchJson(path, {
     method,
     body: JSON.stringify({
       name: useMarkers ? encodeProductName(state.departmentId, data.name.trim()) : data.name.trim(),
       location: data.location,
-      note: encodeProductNote(state.departmentId, data.note.trim(), barcode, useMarkers),
+      note: encodeProductNote(state.departmentId, data.note.trim(), barcode, price, useMarkers),
     }),
+    allowEmpty: Boolean(state.editing),
+  });
+
+  const productId = Number(state.editing?.id || saved?.id);
+  if (!productId) throw new Error("The API did not return the product ID.");
+
+  if (productPhotoDraft.photo && productPhotoDraft.thumbnail) {
+    const form = new FormData();
+    form.append("photo", productPhotoDraft.photo, "product-photo.jpg");
+    form.append("thumbnail", productPhotoDraft.thumbnail, "product-thumbnail.jpg");
+    await fetchJson(`/api/products/${productId}/photo`, {
+      method: "PUT",
+      body: form,
+    });
+  } else if (productPhotoDraft.remove && productPhotoDraft.hadPhoto) {
+    await fetchJson(`/api/products/${productId}/photo`, {
+      method: "DELETE",
+      allowEmpty: true,
+    });
+  }
+}
+
+async function saveQuickReceive(data) {
+  const product = state.editing;
+  if (!product || !state.products.some((candidate) => Number(candidate.id) === Number(product.id))) {
+    throw new Error(t("productRequired"));
+  }
+  if (!data.expiryDate) throw new Error(t("dateRequired"));
+
+  const receiptDate = parseExpiryDate(data.expiryDate);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (!receiptDate || receiptDate.getTime() < today.getTime()) {
+    throw new Error(t("receiptDatePast"));
+  }
+
+  const price = parsePriceInput(data.price);
+  const currentPrice = product.price === null || product.price === undefined || product.price === ""
+    ? null
+    : Number(product.price);
+  const priceChanged = price === null
+    ? currentPrice !== null
+    : currentPrice === null || Math.abs(price - currentPrice) >= 0.005;
+
+  if (priceChanged) {
+    const useMarkers = !hasDedicatedDepartmentApi();
+    await fetchJson(`/api/products/${product.id}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        name: useMarkers ? encodeProductName(state.departmentId, product.name.trim()) : product.name.trim(),
+        location: product.location,
+        note: encodeProductNote(state.departmentId, product.note.trim(), product.barcode, price, useMarkers),
+      }),
+      allowEmpty: true,
+    });
+  }
+
+  await fetchJson("/api/batches", {
+    method: "POST",
+    body: JSON.stringify({ productId: Number(product.id), quantity: 1, expiryDate: data.expiryDate }),
     allowEmpty: true,
   });
 }
 
+function parsePriceInput(value) {
+  const rawPrice = String(value || "").trim().replace(",", ".");
+  const price = rawPrice === "" ? null : Number(rawPrice);
+  if (rawPrice && (!/^\d{1,9}(?:\.\d{1,2})?$/.test(rawPrice) || !Number.isFinite(price))) {
+    throw new Error(t("priceInvalid"));
+  }
+  return price;
+}
+
 async function saveBatch(data) {
-  const quantity = Number(data.quantity);
   const chosenProduct = state.products.find((product) => Number(product.id) === Number(data.productId));
   if (!chosenProduct) throw new Error(t("productRequired"));
-  if (!Number.isInteger(quantity) || quantity < 0) throw new Error(t("quantityInvalid"));
-  if (state.restoringBatch && quantity === 0) throw new Error(t("restoreQuantityInvalid"));
   if (!data.expiryDate) throw new Error(t("dateRequired"));
+
+  const quantity = state.restoringBatch
+    ? 1
+    : state.editing
+      ? Math.max(0, Number(state.editing.quantity) || 0)
+      : 1;
 
   const method = state.editing ? "PUT" : "POST";
   const path = state.editing ? `/api/batches/${state.editing.id}` : "/api/batches";
@@ -1191,12 +1550,19 @@ function selectProductByBarcode(barcode) {
 }
 
 function scanForProduct() {
+  if (!state.products.length) {
+    showToast(t("noProducts"), "error", 5200);
+    switchTab("products");
+    return;
+  }
+
   startBarcodeScanner((barcode) => {
     const product = findProductByBarcode(barcode);
-    switchTab("products");
-    $("productSearch").value = barcode;
-    renderProducts();
-    if (!product) showToast(t("barcodeNotFound"), "error", 5200);
+    if (!product) {
+      showToast(t("barcodeNotFound"), "error", 5200);
+      return;
+    }
+    openQuickReceiveForm(product);
   });
 }
 
@@ -1351,6 +1717,12 @@ function formatDate(value) {
   return new Intl.DateTimeFormat("en-US", { month: "2-digit", day: "2-digit", year: "2-digit" }).format(date);
 }
 
+function formatPrice(value) {
+  return value === null || value === undefined || value === ""
+    ? "—"
+    : `$${Number(value).toFixed(2)}`;
+}
+
 function toDateInput(value) {
   const date = parseExpiryDate(value);
   if (!date) return "";
@@ -1405,6 +1777,7 @@ async function registerServiceWorker() {
 
 window.openProductForm = openProductForm;
 window.openBatchForm = openBatchForm;
+window.openQuickReceiveForm = openQuickReceiveForm;
 window.openPizzaForm = openPizzaForm;
 window.deleteEntity = deleteEntity;
 window.changePizza = changePizza;

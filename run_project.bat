@@ -1,5 +1,5 @@
 @echo off
-title Warehouse Manager Web 0.3
+title Warehouse Manager Web 1.0.0
 where dotnet >nul 2>nul
 if errorlevel 1 (
   echo.
@@ -11,7 +11,7 @@ if errorlevel 1 (
 )
 echo.
 echo ============================================
-echo   Warehouse Manager Web 0.3
+echo   Warehouse Manager Web 1.0.0
 echo ============================================
 echo.
 echo The site will open at:
@@ -21,5 +21,9 @@ echo Keep this window open while using the site.
 echo Press Ctrl+C to stop the server.
 echo.
 start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 3; Start-Process 'http://localhost:5080'"
-dotnet run --urls http://localhost:5080
+if exist "publish_1.0.0\WarehouseManagerWeb.dll" (
+  dotnet "publish_1.0.0\WarehouseManagerWeb.dll" --urls http://localhost:5080
+) else (
+  dotnet run --urls http://localhost:5080
+)
 pause
