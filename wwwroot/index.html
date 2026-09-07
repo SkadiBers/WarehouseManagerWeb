@@ -8,8 +8,8 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="styles.css" />
-  <title>Warehouse Manager Web 1.0.0</title>
+  <link rel="stylesheet" href="styles.css?v=1.1.0.1" />
+  <title>Warehouse Manager Web 1.1.0</title>
 </head>
 <body class="startup-pending">
   <div id="startupSplash" class="startup-splash" role="status" aria-live="polite">
@@ -35,7 +35,7 @@
         <span class="startup-dots" aria-hidden="true"><i></i><i></i><i></i></span>
       </div>
     </div>
-    <span class="startup-version">1.0.0</span>
+    <span class="startup-version">1.1.0</span>
   </div>
 
   <div id="app">
@@ -73,6 +73,7 @@
         <button class="tab active" data-tab="batches" id="batchesTab">Сроки</button>
         <button class="tab" data-tab="products" id="productsTab">Товары</button>
         <button class="tab" data-tab="pizza" id="pizzaTab">Пицца</button>
+        <button class="tab" data-tab="inventory" id="inventoryTab">Инвентаризация</button>
       </nav>
 
       <section id="batchesView" class="view active">
@@ -109,7 +110,13 @@
         </div>
         <div id="pizzaList" class="card-list"></div>
       </section>
+
+      <section id="inventoryView" class="view">
+        <div id="inventoryContent"></div>
+      </section>
     </main>
+
+    <section id="inventoryPrintRoot" class="inventory-print-root" aria-hidden="true"></section>
 
     <div id="loading" class="loading hidden" role="status">
       <div class="spinner"></div>
@@ -183,7 +190,8 @@
         </div>
         <div class="barcode-video-wrap">
           <video id="barcodeVideo" playsinline muted></video>
-          <div class="barcode-target" aria-hidden="true"></div>
+          <div id="barcodeTarget" class="barcode-target" aria-hidden="true"></div>
+          <button id="barcodeTorchButton" class="barcode-torch-button hidden" type="button" aria-pressed="false">🔦 Включить фонарик</button>
         </div>
         <p id="barcodeStatus" class="barcode-status" role="status"></p>
         <form id="barcodeForm">
@@ -210,6 +218,6 @@
     </dialog>
   </div>
 
-  <script src="app.js" defer></script>
+  <script src="app.js?v=1.1.0.1" defer></script>
 </body>
 </html>

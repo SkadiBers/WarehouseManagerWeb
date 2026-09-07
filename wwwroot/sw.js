@@ -1,9 +1,9 @@
-const CACHE = "warehouse-web-1.0.0";
+const CACHE = "warehouse-web-1.1.0.1";
 const STATIC = [
   "./",
   "./index.html",
-  "./styles.css",
-  "./app.js",
+  "./styles.css?v=1.1.0.1",
+  "./app.js?v=1.1.0.1",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
