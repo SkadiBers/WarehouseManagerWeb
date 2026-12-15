@@ -1,29 +1,34 @@
 @echo off
-title Warehouse Manager Web 1.1.0
+title Warehouse Manager Web 2.1.0
+cd /d "%~dp0"
+set "WM_DOTNET=dotnet"
+if exist "..\.dotnet10\dotnet.exe" set "WM_DOTNET=..\.dotnet10\dotnet.exe"
+if not "%WM_DOTNET%"=="dotnet" goto :launch
 where dotnet >nul 2>nul
 if errorlevel 1 (
   echo.
   echo .NET SDK was not found.
-  echo Install .NET 8 SDK, then run this file again.
+  echo Install .NET 10 SDK, then run this file again.
   echo.
   pause
   exit /b 1
 )
+:launch
 echo.
 echo ============================================
-echo   Warehouse Manager Web 1.1.0
+echo   Warehouse Manager Web 2.1.0
 echo ============================================
 echo.
 echo The site will open at:
-echo http://localhost:5080
+echo http://127.0.0.1:5210
 echo.
 echo Keep this window open while using the site.
 echo Press Ctrl+C to stop the server.
 echo.
-start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 3; Start-Process 'http://localhost:5080'"
-if exist "publish_1.1.0\WarehouseManagerWeb.dll" (
-  dotnet "publish_1.1.0\WarehouseManagerWeb.dll" --urls http://localhost:5080
+start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 3; Start-Process 'http://127.0.0.1:5210'"
+if exist "publish_2.1.0\WarehouseManagerWeb.dll" (
+  "%WM_DOTNET%" "publish_2.1.0\WarehouseManagerWeb.dll" --contentRoot "%CD%\publish_2.1.0" --urls http://127.0.0.1:5210
 ) else (
-  dotnet run --urls http://localhost:5080
+  "%WM_DOTNET%" run --urls http://127.0.0.1:5210
 )
 pause

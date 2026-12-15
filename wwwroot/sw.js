@@ -1,13 +1,12 @@
-const CACHE = "warehouse-web-1.1.0.1";
+const CACHE = "warehouse-web-2.1.0";
 const STATIC = [
   "./",
   "./index.html",
-  "./styles.css?v=1.1.0.1",
-  "./app.js?v=1.1.0.1",
+  "./styles.css?v=2.1.0",
+  "./workspace.css?v=2.1.0",
+  "./app.js?v=2.1.0",
   "./manifest.webmanifest",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
-  "./icons/icon-512-maskable.png"
+  "./icons/deli-logo.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -17,7 +16,9 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+    caches.keys().then((keys) => Promise.all(keys
+      .filter((key) => key.startsWith("warehouse-web-") && key !== CACHE)
+      .map((key) => caches.delete(key))))
   );
   self.clients.claim();
 });
@@ -25,17 +26,16 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
 
-  if (event.request.method !== "GET" || url.pathname.startsWith("/api/")) {
-    event.respondWith(fetch(event.request));
-    return;
-  }
+  if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
   if (event.request.mode === "navigate") {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put("./index.html", copy));
+          if (response.ok) {
+            const copy = response.clone();
+            event.waitUntil(caches.open(CACHE).then((cache) => cache.put("./index.html", copy)));
+          }
           return response;
         })
         .catch(() => caches.match("./index.html"))

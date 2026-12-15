@@ -1,4 +1,13 @@
 const DEFAULT_API_BASE = "https://warehousemanagerapi.onrender.com";
+const DELI = { id: "deli", nameRu: "Дели", nameEn: "Deli" };
+const LIST_PAGE_SIZE = 60;
+const displayFormats = {
+  date: {
+    ru: new Intl.DateTimeFormat("ru-RU", { weekday: "long", month: "long", day: "numeric" }),
+    en: new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }),
+  },
+  expiry: new Intl.DateTimeFormat("en-US", { month: "2-digit", day: "2-digit", year: "2-digit" }),
+};
 const DEPARTMENT_MARKER = /\[\[wm-department:(?<id>[a-z0-9_-]+)\]\]/i;
 const DEPARTMENT_MARKER_GLOBAL = /\[\[wm-department:[a-z0-9_-]+\]\]/gi;
 const PRODUCT_NAME_MARKER = /^\[wm:(?<id>[a-z0-9_-]+)\]\s*/i;
@@ -7,23 +16,13 @@ const BARCODE_MARKER_GLOBAL = /\[\[wm-barcode:[A-Za-z0-9._-]{3,128}\]\]/g;
 const PRICE_MARKER = /\[\[wm-price:(?<value>\d{1,9}(?:\.\d{1,2})?)\]\]/;
 const PRICE_MARKER_GLOBAL = /\[\[wm-price:\d{1,9}(?:\.\d{1,2})?\]\]/g;
 
-const departments = [
-  { id: "deli", nameRu: "Дели", nameEn: "Deli", icon: "🥪", supportsPizza: true },
-  { id: "meat", nameRu: "Мясной", nameEn: "Meat", icon: "🥩" },
-  { id: "dairy", nameRu: "Молочный", nameEn: "Dairy", icon: "🥛" },
-  { id: "produce", nameRu: "Овощи и фрукты", nameEn: "Produce", icon: "🥦" },
-  { id: "bakery", nameRu: "Пекарня", nameEn: "Bakery", icon: "🥖" },
-  { id: "frozen", nameRu: "Замороженные продукты", nameEn: "Frozen", icon: "❄️" },
-  { id: "seafood", nameRu: "Морепродукты", nameEn: "Seafood", icon: "🐟" },
-  { id: "grocery", nameRu: "Бакалея", nameEn: "Grocery", icon: "🛒" },
-];
-
 const state = {
-  lang: localStorage.getItem("wm-lang") || "ru",
+  lang: localStorage.getItem("wm-lang") === "en" ? "en" : "ru",
   activeTab: "batches",
-  departmentId: normalizeDepartmentId(localStorage.getItem("wm-department")),
+  departmentId: DELI.id,
   defaultApiBase: normalizeApiUrl(localStorage.getItem("wm-api-default")) || DEFAULT_API_BASE,
-  departmentApiUrls: readDepartmentApiUrls(),
+  apiKey: localStorage.getItem("wm-api-key") || "",
+  deliApiBase: normalizeApiUrl(readDepartmentApiUrls().deli),
   products: [],
   batches: [],
   pizza: [],
@@ -37,19 +36,54 @@ const state = {
   formMode: null,
   editing: null,
   restoringBatch: false,
+  savingForm: false,
   isLoading: false,
   loadToken: 0,
-  departmentDialogRequired: true,
+  connection: "connecting",
+  hasData: false,
+  storeDate: "",
+  batchLimit: LIST_PAGE_SIZE,
+  productLimit: LIST_PAGE_SIZE,
+  sortedBatches: [],
+  sortedProducts: [],
+  productById: new Map(),
+  activeBatchProductIds: new Set(),
+  newestActiveBatchByProduct: new Map(),
 };
 
 let productPhotoDraft = createEmptyPhotoDraft();
 const inventorySaveTimers = new Map();
 const inventoryDirtyLines = new Set();
+const inventorySavePromises = new Map();
+let currentLoad = null;
+const lastSuccessfulLoad = new Map();
 
 const i18n = {
   ru: {
-    title: "Менеджер склада",
-    subtitle: "Облачный учёт сроков и запасов",
+    title: "Deli",
+    subtitle: "Учёт сроков и запасов",
+    expiryHeading: "Контроль сроков",
+    expiryHint: "Проверьте срочные партии и отметьте результат.",
+    productsHint: "Штрихкоды, цены и фотографии товаров Deli.",
+    dueToday: "Истекает сегодня",
+    upcoming: "В ближайшие 7 дней",
+    allLocations: "Все места",
+    allStatuses: "Все статусы",
+    batchList: "Партии",
+    actions: "Действия",
+    status: "Статус",
+    refresh: "Обновить",
+    connecting: "Подключение",
+    loadingList: "Загружаем данные Deli…",
+    unavailableList: "Не удалось загрузить данные. Нажмите «Обновить», чтобы повторить.",
+    results: "Показано {shown} из {total}",
+    loadMore: "Показать ещё",
+    scanAction: "Сканировать",
+    restoreAction: "Вернуть",
+    batchFilterLabel: "Фильтр по статусу",
+    locationFilterLabel: "Фильтр по месту",
+    deliApi: "Отдельный API для Deli",
+    deliApiHint: "Оставьте пустым, чтобы подключаться к основному API.",
     online: "Онлайн",
     offline: "Оффлайн",
     products: "Товаров",
@@ -59,6 +93,19 @@ const i18n = {
     batchesTab: "Сроки",
     productsTab: "Товары",
     pizzaTab: "Пицца",
+    pizzaHint: "Нажмите на количество, чтобы ввести точный остаток.",
+    pizzaEmpty: "Нет в наличии",
+    pizzaMinus: "Уменьшить",
+    pizzaPlus: "Увеличить",
+    holiday: "Праздничное оформление",
+    holidayAuto: "Автоматически с 1 декабря по 6 января",
+    holidayOn: "Всегда включено",
+    holidayOff: "Выключено",
+    christmas: "С Рождеством!",
+    newYear: "С Новым годом!",
+    toChristmas: "до Рождества",
+    toNewYear: "до Нового года",
+    winter: "С праздниками!",
     inventoryTab: "Инвентаризация",
     inventoryHeading: "Инвентаризация",
     inventoryHint: "Посчитайте все товары отдела в штуках или укажите вес в паундах.",
@@ -191,20 +238,44 @@ const i18n = {
     department: "Отдел",
     sharedDb: "общая БД",
     separateDb: "отдельная БД",
-    settings: "Настройки подключения",
+    settings: "Настройки",
     defaultApi: "Основной API URL",
+    apiKey: "Ключ доступа API",
+    apiKeyHint: "Оставьте пустым, пока WAREHOUSE_API_KEY не включён на сервере.",
     departmentApis: "Отдельные API отделов",
     departmentApisHint: "Оставьте поле пустым, чтобы отдел использовал общую облачную базу с логическим разделением. Отдельный URL подключает отдел к другой базе.",
     invalidApiUrl: "API URL должен использовать HTTPS. HTTP разрешён только для localhost.",
-    settingsSaved: "Настройки подключения сохранены.",
+    settingsSaved: "Настройки сохранены.",
     autoSync: "Автосинхронизация каждые 60 секунд",
     openDepartment: "Открыть отдел",
     changeDepartment: "Сменить отдел",
     preparing: "Подготовка рабочего места",
   },
   en: {
-    title: "Warehouse Manager",
-    subtitle: "Cloud expiry and inventory tracking",
+    title: "Deli",
+    subtitle: "Expiry & inventory",
+    expiryHeading: "Expiry checks",
+    expiryHint: "Review urgent batches and mark what you’ve checked.",
+    productsHint: "Barcodes, prices, and photos for Deli products.",
+    dueToday: "Expires today",
+    upcoming: "Next 7 days",
+    allLocations: "All locations",
+    allStatuses: "All statuses",
+    batchList: "Batches",
+    actions: "Actions",
+    status: "Status",
+    refresh: "Refresh",
+    connecting: "Connecting",
+    loadingList: "Loading Deli data…",
+    unavailableList: "Couldn’t load data. Select Refresh to try again.",
+    results: "Showing {shown} of {total}",
+    loadMore: "Show more",
+    scanAction: "Scan barcode",
+    restoreAction: "Restore",
+    batchFilterLabel: "Filter by status",
+    locationFilterLabel: "Filter by location",
+    deliApi: "Dedicated Deli API",
+    deliApiHint: "Leave blank to use the main API.",
     online: "Online",
     offline: "Offline",
     products: "Products",
@@ -214,6 +285,19 @@ const i18n = {
     batchesTab: "Expiry",
     productsTab: "Products",
     pizzaTab: "Pizza",
+    pizzaHint: "Tap a quantity to enter the exact count.",
+    pizzaEmpty: "Out of stock",
+    pizzaMinus: "Decrease",
+    pizzaPlus: "Increase",
+    holiday: "Holiday theme",
+    holidayAuto: "Automatic, Dec 1 through Jan 6",
+    holidayOn: "Always on",
+    holidayOff: "Off",
+    christmas: "Merry Christmas!",
+    newYear: "Happy New Year!",
+    toChristmas: "until Christmas",
+    toNewYear: "until New Year",
+    winter: "Happy holidays!",
     inventoryTab: "Inventory",
     inventoryHeading: "Inventory",
     inventoryHint: "Count every department product by pieces or enter its weight in pounds.",
@@ -346,12 +430,14 @@ const i18n = {
     department: "Department",
     sharedDb: "shared DB",
     separateDb: "separate DB",
-    settings: "Connection settings",
+    settings: "Settings",
     defaultApi: "Default API URL",
+    apiKey: "API access key",
+    apiKeyHint: "Leave blank until WAREHOUSE_API_KEY is enabled on the server.",
     departmentApis: "Separate department APIs",
     departmentApisHint: "Leave a field blank to use the shared cloud database with logical separation. A separate URL connects that department to another database.",
     invalidApiUrl: "The API URL must use HTTPS. HTTP is allowed for localhost only.",
-    settingsSaved: "Connection settings saved.",
+    settingsSaved: "Settings saved.",
     autoSync: "Automatic sync every 60 seconds",
     openDepartment: "Open department",
     changeDepartment: "Change department",
@@ -361,28 +447,21 @@ const i18n = {
 
 const $ = (id) => document.getElementById(id);
 const t = (key) => i18n[state.lang][key] ?? key;
+const debounce = (callback, delay = 120) => {
+  let timer = 0;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => callback(...args), delay);
+  };
+};
 
-window.addEventListener("DOMContentLoaded", async () => {
+window.addEventListener("DOMContentLoaded", () => {
   bindEvents();
   applyLanguage();
   registerServiceWorker();
   startAutomaticSync();
-  await finishStartupSplash();
-  openDepartmentDialog(true);
+  loadAll();
 });
-
-async function finishStartupSplash() {
-  const splash = $("startupSplash");
-  if (!splash) return;
-
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  await new Promise((resolve) => setTimeout(resolve, reduceMotion ? 80 : 1080));
-  document.body.classList.remove("startup-pending");
-  document.body.classList.add("app-ready");
-  splash.classList.add("leaving");
-  await new Promise((resolve) => setTimeout(resolve, reduceMotion ? 0 : 360));
-  splash.remove();
-}
 
 function bindEvents() {
   document.querySelectorAll(".tab").forEach((button) => {
@@ -393,20 +472,37 @@ function bindEvents() {
   $("statusButton").addEventListener("click", () => loadAll());
   $("langButton").addEventListener("click", toggleLanguage);
   $("settingsButton").addEventListener("click", openSettingsDialog);
-  $("barcodeScanButton").addEventListener("click", scanForProduct);
   $("quickReceiveButton").addEventListener("click", scanForProduct);
-  $("departmentButton").addEventListener("click", () => openDepartmentDialog(false));
 
-  $("batchSearch").addEventListener("input", renderBatches);
-  $("batchFilter").addEventListener("change", renderBatches);
-  $("productSearch").addEventListener("input", renderProducts);
-  $("pizzaSearch").addEventListener("input", renderPizza);
+  $("batchSearch").addEventListener("input", debounce(resetBatchResults));
+  $("batchFilter").addEventListener("change", resetBatchResults);
+  $("batchLocation").addEventListener("change", resetBatchResults);
+  $("stats").addEventListener("click", (event) => {
+    const filter = event.target.closest("[data-filter]")?.dataset.filter;
+    if (!filter) return;
+    $("batchFilter").value = $("batchFilter").value === filter ? "all" : filter;
+    resetBatchResults();
+  });
+  $("productSearch").addEventListener("input", debounce(() => {
+    state.productLimit = LIST_PAGE_SIZE;
+    renderProducts();
+  }));
+  $("pizzaEmpty").addEventListener("click", () => {
+    const button = $("pizzaEmpty");
+    button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+    renderPizza();
+  });
+  $("pizzaSearch").addEventListener("input", debounce(renderPizza));
 
   $("addBatchButton").addEventListener("click", () => openBatchForm());
   $("addProductButton").addEventListener("click", () => openProductForm());
   $("addPizzaButton").addEventListener("click", () => openPizzaForm());
 
   $("entityForm").addEventListener("submit", saveForm);
+  $("formDialog").addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeForm();
+  });
   $("cancelButton").addEventListener("click", closeForm);
   $("closeDialogButton").addEventListener("click", closeForm);
   $("closePhotoButton").addEventListener("click", closePhotoViewer);
@@ -415,17 +511,24 @@ function bindEvents() {
     closePhotoViewer();
   });
 
-  $("departmentDialog").addEventListener("cancel", (event) => {
-    if (state.departmentDialogRequired) event.preventDefault();
-  });
-  $("departmentCancelButton").addEventListener("click", closeDepartmentDialog);
-
   $("settingsForm").addEventListener("submit", saveSettings);
   $("settingsCancelButton").addEventListener("click", () => $("settingsDialog").close());
   $("closeSettingsButton").addEventListener("click", () => $("settingsDialog").close());
 
   $("batchesList").addEventListener("click", handleCardAction);
   $("productsList").addEventListener("click", handleCardAction);
+  document.addEventListener("click", (event) => {
+    for (const menu of document.querySelectorAll(".row-menu[open]")) {
+      if (!menu.contains(event.target)) menu.open = false;
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    const menu = event.target.closest?.(".row-menu[open]");
+    if (event.key === "Escape" && menu) {
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    }
+  });
   $("pizzaList").addEventListener("click", handleCardAction);
   $("inventoryView").addEventListener("click", handleInventoryClick);
   $("inventoryView").addEventListener("input", handleInventoryInput);
@@ -444,31 +547,43 @@ function bindEvents() {
   });
 
   window.addEventListener("focus", () => {
-    if (!state.departmentDialogRequired && document.visibilityState === "visible") loadAll({ silent: true });
+    if (document.visibilityState === "visible") loadAll({ silent: true });
   });
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && !state.departmentDialogRequired) loadAll({ silent: true });
+    if (!document.hidden) loadAll({ silent: true });
   });
 }
 
 function applyLanguage() {
   document.documentElement.lang = state.lang;
-  if ($("startupStatus")) $("startupStatus").textContent = t("preparing");
   $("appTitle").textContent = t("title");
   $("subtitle").textContent = t("subtitle");
-  $("productsLabel").textContent = t("products");
-  $("batchesLabel").textContent = t("batches");
-  $("soonLabel").textContent = t("soon");
+  $("expiryHeading").textContent = t("expiryHeading");
+  $("expiryHint").textContent = t("expiryHint");
+  $("productsHeading").textContent = t("productsTab");
+  $("productsHint").textContent = t("productsHint");
+  $("batchListHeading").textContent = t("batchList");
+  $("todayLabel").textContent = t("dueToday");
+  $("soonLabel").textContent = t("upcoming");
   $("expiredLabel").textContent = t("expired");
+  $("unavailableLabel").textContent = t("statusUnavailable");
+  $("columnProduct").textContent = t("product");
+  $("columnStorage").textContent = t("storage");
+  $("columnExpiry").textContent = t("expiry");
+  $("columnStatus").textContent = t("status");
+  $("columnAction").textContent = t("actions");
   $("batchesTab").textContent = t("batchesTab");
   $("productsTab").textContent = t("productsTab");
   $("pizzaTab").textContent = t("pizzaTab");
+  $("pizzaHeading").textContent = t("pizzaTab");
+  $("pizzaHint").textContent = t("pizzaHint");
+  $("pizzaSearch").setAttribute("aria-label", t("searchPizza"));
   $("inventoryTab").textContent = t("inventoryTab");
   $("batchSearch").placeholder = t("searchBatch");
   $("productSearch").placeholder = t("searchProduct");
   $("pizzaSearch").placeholder = t("searchPizza");
   $("addBatchButton").textContent = t("addBatch");
-  $("quickReceiveButton").textContent = t("quickReceiveButton");
+  $("quickReceiveLabel").textContent = t("scanAction");
   $("addProductButton").textContent = t("addProduct");
   $("addPizzaButton").textContent = t("addPizza");
   $("loadingText").textContent = t("loading");
@@ -478,14 +593,14 @@ function applyLanguage() {
   $("confirmCancel").textContent = t("cancel");
   $("confirmOk").textContent = t("confirmCheckButton");
   $("langButton").textContent = state.lang === "ru" ? "EN" : "RU";
-  $("settingsButton").title = t("settings");
-  $("barcodeScanButton").title = t("quickReceive");
-  $("barcodeScanButton").setAttribute("aria-label", t("quickReceive"));
-  $("refreshButton").title = t("loading");
-  $("departmentTitle").textContent = t("chooseDepartment");
-  $("departmentHint").textContent = t("chooseDepartmentHint");
-  $("departmentRemembered").textContent = t("rememberedDepartment");
-  $("departmentCancelButton").textContent = t("cancel");
+  for (const [id, label] of [["settingsButton", "settings"], ["refreshButton", "refresh"]]) {
+    $(id).title = t(label);
+    $(id).setAttribute("aria-label", t(label));
+  }
+  $("batchSearch").setAttribute("aria-label", t("searchBatch"));
+  $("productSearch").setAttribute("aria-label", t("searchProduct"));
+  $("batchFilter").setAttribute("aria-label", t("batchFilterLabel"));
+  $("batchLocation").setAttribute("aria-label", t("locationFilterLabel"));
   $("settingsTitle").textContent = t("settings");
   $("settingsCancelButton").textContent = t("cancel");
   $("settingsSaveButton").textContent = t("save");
@@ -496,19 +611,13 @@ function applyLanguage() {
   $("barcodeUseButton").textContent = t("useBarcode");
   updateBarcodeTorchButton();
 
-  const filter = $("batchFilter");
-  filter.options[0].textContent = t("all");
-  filter.options[1].textContent = t("ok");
-  filter.options[2].textContent = t("week");
-  filter.options[3].textContent = t("expired");
-  filter.options[4].textContent = t("statusConfirmed");
-  filter.options[5].textContent = t("unavailable");
-
-  renderDepartmentButton();
-  renderDepartmentOptions();
-  setConnectionState($("statusButton").classList.contains("online"));
+  const labels = { all: "allStatuses", expired: "expired", today: "dueToday", soon: "upcoming",
+    ok: "ok", confirmed: "statusConfirmed", unavailable: "statusUnavailable" };
+  for (const option of $("batchFilter").options) option.textContent = t(labels[option.value]);
+  updateLocationOptions();
+  setConnectionState(state.connection);
   renderAll();
-  renderInventory();
+  if (state.activeTab === "inventory" && state.activeInventory) renderInventory();
 }
 
 function toggleLanguage() {
@@ -517,117 +626,80 @@ function toggleLanguage() {
   applyLanguage();
 }
 
-function getDepartment(id = state.departmentId) {
-  return departments.find((department) => department.id === normalizeDepartmentId(id)) || departments[0];
-}
-
-function departmentDisplayName(department) {
-  return state.lang === "ru" ? department.nameRu : department.nameEn;
+function departmentDisplayName() {
+  return state.lang === "ru" ? DELI.nameRu : DELI.nameEn;
 }
 
 function normalizeDepartmentId(id) {
-  return departments.some((department) => department.id === String(id || "").toLowerCase())
-    ? String(id).toLowerCase()
-    : "deli";
-}
-
-function openDepartmentDialog(required) {
-  state.departmentDialogRequired = required;
-  $("departmentCancelButton").classList.toggle("hidden", required);
-  renderDepartmentOptions();
-  if (!$("departmentDialog").open) $("departmentDialog").showModal();
-}
-
-function closeDepartmentDialog() {
-  if (state.departmentDialogRequired) return;
-  $("departmentDialog").close();
-}
-
-function renderDepartmentOptions() {
-  const container = $("departmentGrid");
-  if (!container) return;
-
-  container.innerHTML = departments.map((department) => {
-    const selected = department.id === state.departmentId;
-    const mode = hasDedicatedDepartmentApi(department.id) ? t("separateDb") : t("sharedDb");
-    return `
-      <button class="department-card ${selected ? "selected" : ""}" type="button" data-department-id="${department.id}">
-        <span class="department-icon" aria-hidden="true">${department.icon}</span>
-        <span class="department-name">${escapeHtml(departmentDisplayName(department))}</span>
-        <span class="department-mode">${escapeHtml(mode)}</span>
-      </button>`;
-  }).join("");
-
-  container.querySelectorAll(".department-card").forEach((button) => {
-    button.addEventListener("click", () => selectDepartment(button.dataset.departmentId));
-  });
-}
-
-async function selectDepartment(id) {
-  await leaveActiveInventory();
-  state.departmentId = normalizeDepartmentId(id);
-  localStorage.setItem("wm-department", state.departmentId);
-  state.departmentDialogRequired = false;
-  $("departmentDialog").close();
-  clearSearches();
-  applyDepartmentUi();
-  await loadAll();
-}
-
-function clearSearches() {
-  $("batchSearch").value = "";
-  $("productSearch").value = "";
-  $("pizzaSearch").value = "";
-  state.inventorySearch = "";
-  state.inventoryFilter = "all";
-  $("batchFilter").value = "all";
-}
-
-function applyDepartmentUi() {
-  const department = getDepartment();
-  const supportsPizza = Boolean(department.supportsPizza);
-  $("pizzaTab").classList.toggle("hidden", !supportsPizza);
-  $("tabs").classList.toggle("two-tabs", !supportsPizza);
-  if (!supportsPizza && state.activeTab === "pizza") switchTab("batches");
-  renderDepartmentButton();
-  document.title = `Warehouse Manager Web 1.1.0 — ${department.nameEn}`;
-}
-
-function renderDepartmentButton() {
-  const department = getDepartment();
-  const mode = hasDedicatedDepartmentApi(department.id) ? t("separateDb") : t("sharedDb");
-  $("departmentButton").innerHTML = `
-    <span aria-hidden="true">${department.icon}</span>
-    <span>${escapeHtml(departmentDisplayName(department))}</span>
-    <small>${escapeHtml(mode)}</small>`;
-  $("departmentButton").title = t("changeDepartment");
+  return String(id ?? "").trim().toLowerCase() || DELI.id;
 }
 
 function switchTab(tab) {
-  if (tab === "pizza" && !getDepartment().supportsPizza) tab = "batches";
+  if (state.activeTab === tab) return;
   state.activeTab = tab;
-  document.querySelectorAll(".tab").forEach((button) => button.classList.toggle("active", button.dataset.tab === tab));
+  document.querySelectorAll(".tab").forEach((button) => {
+    const active = button.dataset.tab === tab;
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
   document.querySelectorAll(".view").forEach((view) => view.classList.remove("active"));
   $(`${tab}View`).classList.add("active");
+  window.scrollTo(0, 0);
+  if (tab === "batches") renderBatches();
+  if (tab === "products") renderProducts();
+  if (tab === "pizza") renderPizza();
   if (tab === "inventory") renderInventory();
 }
 
 async function loadAll(options = {}) {
-  if (state.departmentDialogRequired) return;
+  const loadKey = getApiBase();
+  if (!options.force && options.silent && Date.now() - (lastSuccessfulLoad.get(loadKey) || 0) < 5000) return;
+  if (!options.force && currentLoad?.key === loadKey) return currentLoad.promise;
 
+  const promise = loadAllCore(options, loadKey);
+  currentLoad = { key: loadKey, promise };
+  try {
+    return await promise;
+  } finally {
+    if (currentLoad?.promise === promise) currentLoad = null;
+  }
+}
+
+async function loadAllCore(options = {}, loadKey = "") {
   const requestToken = ++state.loadToken;
   const requestedDepartmentId = state.departmentId;
-  const requestedDepartment = getDepartment(requestedDepartmentId);
-  const requestedApiBase = getApiBase(requestedDepartmentId);
-  const usesDedicatedApi = hasDedicatedDepartmentApi(requestedDepartmentId);
+  const requestedApiBase = getApiBase();
 
   state.isLoading = true;
   if (!options.silent) showLoading(true);
 
   try {
-    const pizzaPromise = requestedDepartment.supportsPizza
-      ? fetchJson("/api/pizza", { timeout: 70000, baseUrl: requestedApiBase }).catch(() => [])
-      : Promise.resolve([]);
+    try {
+      const bootstrap = await fetchJson(
+        `/api/bootstrap?departmentId=${encodeURIComponent(requestedDepartmentId)}`
+          + "&includePizza=true&filterProducts=true",
+        { timeout: 70000, baseUrl: requestedApiBase },
+      );
+      if (requestToken !== state.loadToken || requestedDepartmentId !== state.departmentId) return;
+
+      setDeliData(bootstrap?.products, bootstrap?.batches);
+      state.pizza = (Array.isArray(bootstrap?.pizza) ? bootstrap.pizza : []).map(normalizePizza);
+      state.storeDate = String(bootstrap?.storeDate || "");
+      state.hasData = true;
+      state.inventories = (Array.isArray(bootstrap?.inventories) ? bootstrap.inventories : []).map(normalizeInventorySummary);
+      state.inventoryApiAvailable = true;
+      state.inventoryApiError = "";
+      rebuildDataIndexes();
+      setConnectionState("online");
+      renderAll();
+      lastSuccessfulLoad.set(loadKey, Date.now());
+      return;
+    } catch (bootstrapError) {
+      if (bootstrapError.status !== 404) throw bootstrapError;
+    }
+
+    const pizzaPromise = fetchJson("/api/pizza", { timeout: 70000, baseUrl: requestedApiBase }).catch(() => []);
     const inventoryPromise = fetchJson(
       `/api/inventories?departmentId=${encodeURIComponent(requestedDepartmentId)}`,
       { timeout: 70000, baseUrl: requestedApiBase },
@@ -636,7 +708,7 @@ async function loadAll(options = {}) {
       .catch((error) => ({ available: false, items: [], error: error.message || String(error) }));
 
     const [health, rawProducts, rawBatches, rawPizza, inventoryResult] = await Promise.all([
-      fetchJson("/api/health", { timeout: 70000, allowEmpty: true, baseUrl: requestedApiBase }).then(() => true).catch(() => false),
+      fetchJson("/api/health", { timeout: 70000, baseUrl: requestedApiBase }).catch(() => null),
       fetchJson("/api/products", { timeout: 70000, baseUrl: requestedApiBase }),
       fetchJson("/api/batches", { timeout: 70000, baseUrl: requestedApiBase }),
       pizzaPromise,
@@ -646,31 +718,24 @@ async function loadAll(options = {}) {
     // Ignore a response from an old department/API after the user has switched.
     if (requestToken !== state.loadToken || requestedDepartmentId !== state.departmentId) return;
 
-    const allProducts = (Array.isArray(rawProducts) ? rawProducts : []).map(normalizeProduct);
-    const allBatches = (Array.isArray(rawBatches) ? rawBatches : []).map(normalizeBatch);
+    setDeliData(rawProducts, rawBatches);
 
-    if (usesDedicatedApi) {
-      state.products = allProducts;
-      state.batches = allBatches;
-    } else {
-      state.products = allProducts.filter((product) => product.departmentId === requestedDepartmentId);
-      const productIds = new Set(state.products.map((product) => Number(product.id)));
-      state.batches = allBatches.filter((batch) => productIds.has(Number(batch.productId)));
-    }
-
-    state.pizza = requestedDepartment.supportsPizza
-      ? (Array.isArray(rawPizza) ? rawPizza : []).map(normalizePizza)
-      : [];
+    state.pizza = (Array.isArray(rawPizza) ? rawPizza : []).map(normalizePizza);
+    state.storeDate = String(health?.storeDate || "");
+    state.hasData = true;
     state.inventoryApiAvailable = inventoryResult.available || Boolean(state.activeInventory);
     state.inventoryApiError = inventoryResult.error;
     if (inventoryResult.available)
       state.inventories = inventoryResult.items.map(normalizeInventorySummary);
 
-    setConnectionState(health);
+    rebuildDataIndexes();
+    setConnectionState(health ? "online" : "offline");
     renderAll();
+    lastSuccessfulLoad.set(loadKey, Date.now());
   } catch (error) {
     if (requestToken !== state.loadToken || requestedDepartmentId !== state.departmentId) return;
-    setConnectionState(false);
+    setConnectionState("offline");
+    if (!state.hasData) renderAll();
     if (!options.silent) showToast(`${t("error")}: ${error.message}. ${t("apiWake")}`, "error", 6500);
   } finally {
     if (requestToken === state.loadToken) {
@@ -680,11 +745,21 @@ async function loadAll(options = {}) {
   }
 }
 
+function setDeliData(products, batches) {
+  state.products = (Array.isArray(products) ? products : []).map(normalizeProduct)
+    .filter((product) => product.departmentId === DELI.id);
+  const deliProductIds = new Set(state.products.map((product) => product.id));
+  state.batches = (Array.isArray(batches) ? batches : []).map(normalizeBatch)
+    .filter((batch) => deliProductIds.has(batch.productId));
+}
+
 async function fetchJson(path, options = {}) {
   const { timeout: timeoutMs = 30000, allowEmpty = false, baseUrl = getApiBase(), headers = {}, ...fetchOptions } = options;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   const requestHeaders = { ...headers };
+  if (state.apiKey && !requestHeaders["X-Warehouse-Key"])
+    requestHeaders["X-Warehouse-Key"] = state.apiKey;
   if (fetchOptions.body && !(fetchOptions.body instanceof FormData) && !requestHeaders["Content-Type"])
     requestHeaders["Content-Type"] = "application/json";
 
@@ -697,7 +772,9 @@ async function fetchJson(path, options = {}) {
 
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
-      throw new Error(`${response.status} ${response.statusText}${detail ? ` — ${detail}` : ""}`);
+      const requestError = new Error(`${response.status} ${response.statusText}${detail ? ` — ${detail}` : ""}`);
+      requestError.status = response.status;
+      throw requestError;
     }
 
     if (allowEmpty) return null;
@@ -714,15 +791,18 @@ async function fetchJson(path, options = {}) {
 function normalizeProduct(product) {
   const storedName = String(product?.name ?? "");
   const storedNote = String(product?.note ?? "");
+  const nativeDepartment = normalizeDepartmentId(product?.departmentId);
+  const nativeBarcode = normalizeBarcode(product?.barcode);
+  const nativePrice = product?.price === null || product?.price === undefined ? null : Number(product.price);
   return {
     ...product,
     id: Number(product?.id),
     name: removeProductNameMarker(storedName),
     location: String(product?.location ?? ""),
     note: removeProductMetadata(storedNote),
-    barcode: extractBarcode(storedNote),
-    price: extractPrice(storedNote),
-    departmentId: extractDepartmentId(storedNote, storedName),
+    barcode: nativeBarcode || extractBarcode(storedNote),
+    price: Number.isFinite(nativePrice) ? nativePrice : extractPrice(storedNote),
+    departmentId: product?.departmentId ? nativeDepartment : extractDepartmentId(storedNote, storedName),
     hasPhoto: Boolean(product?.hasPhoto),
     photoUpdatedAt: product?.photoUpdatedAt || null,
   };
@@ -749,40 +829,6 @@ function normalizePizza(item) {
     // Hide metadata accidentally written by the short-lived 0.7.0 pizza UI.
     name: removeProductMetadata(storedName),
     quantity: Math.max(0, Number(item?.quantity) || 0),
-  };
-}
-
-function normalizeInventorySummary(item) {
-  return {
-    id: Number(item?.id),
-    departmentId: normalizeDepartmentId(item?.departmentId),
-    title: String(item?.title || t("inventoryHeading")),
-    status: item?.status === "completed" ? "completed" : "draft",
-    createdAt: String(item?.createdAt || ""),
-    updatedAt: String(item?.updatedAt || ""),
-    completedAt: item?.completedAt ? String(item.completedAt) : null,
-    totalLines: Math.max(0, Number(item?.totalLines) || 0),
-    countedLines: Math.max(0, Number(item?.countedLines) || 0),
-  };
-}
-
-function normalizeInventory(item) {
-  return {
-    ...normalizeInventorySummary(item),
-    lines: (Array.isArray(item?.lines) ? item.lines : []).map((line) => ({
-      id: Number(line?.id),
-      productId: Number(line?.productId),
-      productName: String(line?.productName || ""),
-      barcode: String(line?.barcode || ""),
-      location: String(line?.location || ""),
-      price: line?.price === null || line?.price === undefined ? null : Number(line.price),
-      unit: line?.unit === "lb" ? "lb" : "each",
-      amount: line?.amount === null || line?.amount === undefined ? null : Number(line.amount),
-      note: String(line?.note || ""),
-      sortOrder: Number(line?.sortOrder) || 0,
-      wasUnavailable: Boolean(line?.wasUnavailable),
-      revision: 0,
-    })),
   };
 }
 
@@ -816,7 +862,8 @@ function normalizeInventory(item) {
     note: String(line?.note || ""),
     sortOrder: Number(line?.sortOrder) || 0,
     wasUnavailable: Boolean(line?.wasUnavailable),
-    revision: 0,
+    revision: Math.max(0, Number(line?.revision) || 0),
+    editRevision: 0,
   }));
   return { ...summary, lines, totalLines: lines.length, countedLines: lines.filter((line) => line.amount !== null).length };
 }
@@ -871,141 +918,233 @@ function encodeProductNote(departmentId, visibleNote, barcode, price, includeDep
   return lines.join("\n");
 }
 
+function rebuildDataIndexes() {
+  state.productById = new Map(state.products.map((product) => [Number(product.id), product]));
+  for (const product of state.products) {
+    product.searchText = [product.name, product.location, product.note, product.barcode, product.price].join(" ").toLowerCase();
+  }
+  state.activeBatchProductIds = new Set();
+  state.newestActiveBatchByProduct = new Map();
+  for (const batch of state.batches) {
+    if (Number(batch.quantity) <= 0) continue;
+    const productId = Number(batch.productId);
+    state.activeBatchProductIds.add(productId);
+    const expiry = parseExpiryDate(batch.expiryDate)?.getTime();
+    if (expiry === undefined) continue;
+    const candidates = state.newestActiveBatchByProduct.get(productId) ?? [];
+    candidates.push({ id: batch.id, expiry });
+    candidates.sort((a, b) => b.expiry - a.expiry || b.id - a.id);
+    if (candidates.length > 2) candidates.pop();
+    state.newestActiveBatchByProduct.set(productId, candidates);
+  }
+  for (const batch of state.batches) {
+    const product = state.productById.get(batch.productId);
+    batch.uiStatus = getBatchStatus(batch).key;
+    batch.searchText = [batch.productName, batch.location, product?.barcode, product?.price].join(" ").toLowerCase();
+  }
+  state.sortedBatches = [...state.batches].sort((a, b) =>
+    Number(a.quantity <= 0) - Number(b.quantity <= 0)
+    || Number(a.uiStatus === "unavailable") - Number(b.uiStatus === "unavailable")
+    || a.daysLeft - b.daysLeft);
+  state.sortedProducts = [...state.products].sort((a, b) => a.name.localeCompare(b.name));
+  updateLocationOptions();
+}
+
+
+function holidayMode() {
+  const value = localStorage.getItem("wm-holiday");
+  return ["on", "off"].includes(value) ? value : "auto";
+}
+
+// The store calendar is authoritative. Before sync, use the store's default time zone.
+const easternDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" });
+function holidayPeriod(date, mode) {
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+  const season = month === 12 || (month === 1 && day < 7);
+  if (mode === "off" || (mode !== "on" && !season)) return null;
+  if (!season) return { caption: "winter" };
+  if (month === 1) return { caption: "newYear" };
+  if (day === 25) return { caption: "christmas" };
+  if (day < 25) return { caption: "toChristmas", days: 25 - day };
+  return { caption: "toNewYear", days: 32 - day };
+}
+
+function renderHoliday() {
+  const date = parseExpiryDate(state.storeDate || easternDate.format(new Date())) || new Date();
+  const period = holidayPeriod(date, holidayMode());
+  document.body.classList.toggle("holiday", !!period);
+  if (!period) return;
+  const days = period.days;
+  const unit = state.lang === "ru"
+    ? ({ one: "день", few: "дня", many: "дней" })[new Intl.PluralRules("ru").select(days || 0)]
+    : days === 1 ? "day" : "days";
+  const count = days ? `${days} ${unit}` : "";
+  $("winterNumber").textContent = count;
+  $("winterCaption").textContent = t(period.caption);
+  $("mobileSeason").textContent = [count, t(period.caption)].filter(Boolean).join(" ");
+  if (period.caption === "christmas" && !document.hidden && localStorage.getItem("wm-greeting") !== String(date.getFullYear())) {
+    showToast(t("christmas") + " 🎄", "success", 5500);
+    localStorage.setItem("wm-greeting", String(date.getFullYear()));
+  }
+}
+
 function renderAll() {
-  applyDepartmentUi();
+  renderHoliday();
   renderStats();
-  renderBatches();
-  renderProducts();
-  renderPizza();
-  if (!state.activeInventory) renderInventory();
+  if (state.activeTab === "batches") renderBatches();
+  if (state.activeTab === "products") renderProducts();
+  if (state.activeTab === "pizza") renderPizza();
+  if (state.activeTab === "inventory" && !state.activeInventory) renderInventory();
 }
 
 function renderStats() {
-  const activeBatches = state.batches.filter((item) => Number(item.quantity) > 0);
-  const expired = activeBatches.filter((item) => Number(item.daysLeft) < 0).length;
-  const soon = activeBatches.filter((item) => Number(item.daysLeft) >= 0 && Number(item.daysLeft) <= 7).length;
-  $("productsCount").textContent = state.products.length;
-  $("batchesCount").textContent = state.batches.length;
-  $("soonCount").textContent = soon;
-  $("expiredCount").textContent = expired;
+  const counts = { expired: 0, today: 0, soon: 0, unavailable: 0 };
+  for (const item of state.batches) {
+    if (Object.hasOwn(counts, item.uiStatus)) counts[item.uiStatus]++;
+  }
+  for (const [key, count] of Object.entries(counts)) {
+    $(key + "Count").textContent = state.hasData ? count : "—";
+  }
+  const storeDate = parseExpiryDate(state.storeDate);
+  const dateLabel = storeDate ? displayFormats.date[state.lang].format(storeDate) : "";
+  $("storeDate").textContent = dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1);
+}
+
+function updateLocationOptions() {
+  const select = $("batchLocation");
+  const current = select.value;
+  const locations = [...new Set(state.batches.map((item) => item.location.trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  select.replaceChildren(new Option(t("allLocations"), ""), ...locations.map((name) => new Option(name, name)));
+  select.value = locations.includes(current) ? current : "";
+}
+
+function resetBatchResults() {
+  state.batchLimit = LIST_PAGE_SIZE;
+  renderBatches();
 }
 
 function renderBatches() {
   const query = $("batchSearch").value.trim().toLowerCase();
   const filter = $("batchFilter").value;
-
-  const rows = state.batches
-    .filter((item) => {
-      const product = state.products.find((candidate) => Number(candidate.id) === Number(item.productId));
-      const matchText = `${item.productName ?? ""} ${item.location ?? ""} ${product?.barcode || ""} ${product?.price ?? ""}`.toLowerCase().includes(query);
-      const status = getBatchStatus(item);
-      const matchFilter =
-        filter === "all" ||
-        (filter === "expired" && status.key === "expired") ||
-        (filter === "soon" && (status.key === "today" || status.key === "soon")) ||
-        (filter === "ok" && status.key === "ok") ||
-        (filter === "confirmed" && status.key === "confirmed") ||
-        (filter === "unavailable" && status.key === "unavailable");
-      return matchText && matchFilter;
-    })
-    .sort((a, b) => Number(a.quantity <= 0) - Number(b.quantity <= 0)
-      || Number(getBatchStatus(a).key === "unavailable") - Number(getBatchStatus(b).key === "unavailable")
-      || Number(a.daysLeft) - Number(b.daysLeft));
-
-  $("batchesList").innerHTML = rows.length ? rows.map(batchCard).join("") : emptyHtml();
+  const location = $("batchLocation").value;
+  for (const chip of $("stats").querySelectorAll("[data-filter]")) {
+    chip.setAttribute("aria-pressed", String(chip.dataset.filter === filter));
+  }
+  const rows = state.sortedBatches.filter((item) => {
+    const statusMatches = filter === "all" || filter === item.uiStatus;
+    const locationMatches = !location || item.location.trim() === location;
+    return statusMatches && locationMatches && item.searchText.includes(query);
+  });
+  renderWorkList("batchesList", "batchResultCount", rows, state.batchLimit, batchCard, "more-batches");
 }
 
 function batchCard(item) {
   const status = getBatchStatus(item);
-  const product = state.products.find((candidate) => Number(candidate.id) === Number(item.productId));
-  const canConfirm = Number(item.quantity) > 0 && Number(item.daysLeft) <= 0;
-  const isConfirmed = Number(item.quantity) <= 0;
+  const product = state.productById.get(item.productId);
+  const canConfirm = item.quantity > 0 && item.daysLeft <= 0;
+  const isConfirmed = item.quantity <= 0;
   return `
-    <article class="data-card status-${status.key}">
-      <div class="card-content">
-        <div class="card-main">
-          <h3>${escapeHtml(item.productName)}</h3>
-          <span class="status-pill ${status.pill}">${status.label}</span>
-        </div>
-        <div><span class="meta-label">${t("daysLeft")}</span><span class="meta-value">${item.daysLeft}</span></div>
-        <div><span class="meta-label">${t("barcode")}</span><span class="meta-value">${escapeHtml(product?.barcode || "—")}</span></div>
-        <div><span class="meta-label">${t("price")}</span><span class="meta-value">${formatPrice(product?.price)}</span></div>
-        <div><span class="meta-label">${t("storage")}</span><span class="meta-value">${escapeHtml(item.location || "—")}</span></div>
-        <div><span class="meta-label">${t("expiry")}</span><span class="meta-value">${formatDate(item.expiryDate)}</span></div>
+    <article class="batch-row status-${status.key}" data-row-id="${item.id}">
+      <div class="row-title">
+        <h3>${escapeHtml(item.productName)}</h3>
+        <span class="row-subtitle">${escapeHtml([product?.barcode, product?.price == null ? "" : formatPrice(product.price)].filter(Boolean).join(" · "))}</span>
       </div>
-      <div class="card-actions">
-        <button class="card-action" data-action="open-batch" data-id="${item.id}">${t("edit")}</button>
-        ${canConfirm || isConfirmed ? `
-          <label class="batch-check ${isConfirmed ? "is-confirmed" : ""}">
-            <input type="checkbox" data-action="confirm-batch" data-id="${item.id}" ${isConfirmed ? "checked" : ""} />
-            <span>${t("checkedProduct")}</span>
-          </label>` : ""}
-        <button class="card-action delete" data-action="delete-batch" data-id="${item.id}">${t("delete")}</button>
+      <div class="batch-location"><span class="mobile-field-label">${t("storage")}</span>${escapeHtml(item.location || "—")}</div>
+      <div class="batch-expiry"><span class="mobile-field-label">${t("expiry")}</span><time datetime="${toDateInput(item.expiryDate)}">${escapeHtml(formatDate(item.expiryDate))}</time></div>
+      <div class="batch-status"><span class="status-pill ${status.key}">${status.label}</span></div>
+      <div class="row-actions">
+        ${canConfirm || isConfirmed ? `<button class="check-action ${isConfirmed ? "restore-action" : ""}" type="button" data-action="confirm-batch" data-id="${item.id}">${isConfirmed ? t("restoreAction") : "✓ " + t("checkedProduct")}</button>` : ""}
+        ${rowMenu("batch", item.id)}
       </div>
     </article>`;
 }
 
 function renderProducts() {
   const query = $("productSearch").value.trim().toLowerCase();
-  const rows = state.products
-    .filter((item) => `${item.name ?? ""} ${item.location ?? ""} ${item.note ?? ""} ${item.barcode ?? ""} ${item.price ?? ""}`.toLowerCase().includes(query))
-    .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-
-  $("productsList").innerHTML = rows.length ? rows.map(productCard).join("") : emptyHtml();
+  const rows = state.sortedProducts.filter((item) => item.searchText.includes(query));
+  renderWorkList("productsList", "productResultCount", rows, state.productLimit, productCard, "more-products");
 }
 
 function productCard(item) {
   const photo = item.hasPhoto
     ? `<button class="product-photo-button" type="button" data-action="view-product-photo" data-id="${item.id}" aria-label="${escapeAttr(t("photo"))}">
-         <img src="${escapeAttr(productPhotoUrl(item, true))}" alt="" loading="lazy" decoding="async" />
+         <img src="${escapeAttr(productPhotoUrl(item, true))}" alt="" width="48" height="48" loading="lazy" decoding="async" />
        </button>`
-    : `<div class="product-photo-placeholder" aria-hidden="true"><span>▧</span><small>${escapeHtml(t("noPhoto"))}</small></div>`;
+    : `<div class="product-photo-placeholder" aria-hidden="true">${escapeHtml(item.name.slice(0, 1).toUpperCase() || "·")}</div>`;
   return `
-    <article class="data-card product-card">
-      <div class="card-content product-card-content">
-        <div class="product-photo-cell">${photo}</div>
-        <div class="card-main">
-          <h3>${escapeHtml(item.name)}</h3>
-          <p>${escapeHtml(item.note || "—")}</p>
-        </div>
-        <div><span class="meta-label">${t("barcode")}</span><span class="meta-value">${escapeHtml(item.barcode || "—")}</span></div>
-        <div><span class="meta-label">${t("price")}</span><span class="meta-value">${formatPrice(item.price)}</span></div>
-        <div><span class="meta-label">${t("storage")}</span><span class="meta-value">${escapeHtml(item.location || "—")}</span></div>
+    <article class="product-row" data-row-id="${item.id}">
+      <div class="product-photo-cell">${photo}</div>
+      <div class="row-title">
+        <h3>${escapeHtml(item.name)}</h3>
+        <span class="row-subtitle">${escapeHtml([item.barcode, item.note].filter(Boolean).join(" · "))}</span>
       </div>
-      <div class="card-actions">
-        <button class="card-action" data-action="open-product" data-id="${item.id}">${t("edit")}</button>
-        <button class="card-action delete" data-action="delete-product" data-id="${item.id}">${t("delete")}</button>
-      </div>
+      <div class="product-location"><span class="mobile-field-label">${t("storage")}</span>${escapeHtml(item.location || "—")}</div>
+      <div class="product-price"><span class="mobile-field-label">${t("price")}</span>${formatPrice(item.price)}</div>
+      <div class="row-actions">${rowMenu("product", item.id)}</div>
     </article>`;
 }
 
-function renderPizza() {
-  if (!getDepartment().supportsPizza) {
-    $("pizzaList").innerHTML = "";
+function rowMenu(type, id) {
+  return `<details class="row-menu">
+    <summary aria-label="${t("actions")}">···</summary>
+    <div class="row-menu-items">
+      <button type="button" data-action="open-${type}" data-id="${id}">${t("edit")}</button>
+      <button type="button" class="row-delete" data-action="delete-${type}" data-id="${id}">${t("delete")}</button>
+    </div>
+  </details>`;
+}
+
+function renderWorkList(listId, countId, rows, limit, renderCard, moreAction) {
+  const shown = Math.min(limit, rows.length);
+  $(countId).textContent = state.hasData
+    ? t("results").replace("{shown}", shown).replace("{total}", rows.length)
+    : "";
+  if (!rows.length) {
+    const message = state.hasData ? "empty" : state.connection === "offline" ? "unavailableList" : "loadingList";
+    $(listId).innerHTML = `<div class="empty" role="status">${t(message)}</div>`;
     return;
   }
+  $(listId).innerHTML = rows.slice(0, shown).map(renderCard).join("") + (shown < rows.length
+    ? `<div class="list-more"><button class="secondary-button" type="button" data-action="${moreAction}">${t("loadMore")}</button></div>`
+    : "");
+}
 
+const pizzaPending = new Set();
+
+function updatePizzaFilter() {
+  $("pizzaEmpty").textContent = t("pizzaEmpty") + " · " + state.pizza.filter(item => !item.quantity).length;
+}
+
+function renderPizza() {
   const query = $("pizzaSearch").value.trim().toLowerCase();
+  const filter = $("pizzaEmpty");
+  const onlyEmpty = filter.getAttribute("aria-pressed") === "true";
   const rows = state.pizza
-    .filter((item) => (item.name || "").toLowerCase().includes(query))
-    .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-
-  $("pizzaList").innerHTML = rows.length ? rows.map(pizzaCard).join("") : emptyHtml();
+    .filter(item => (!onlyEmpty || !item.quantity) && item.name.toLowerCase().includes(query))
+    .sort((a, b) => a.name.localeCompare(b.name, state.lang, { numeric: true }));
+  updatePizzaFilter();
+  const message = state.hasData ? "empty" : state.connection === "offline" ? "unavailableList" : "loadingList";
+  $("pizzaList").innerHTML = rows.length ? rows.map(pizzaCard).join("") :
+    `<div class="empty" role="status">${t(message)}</div>`;
 }
 
 function pizzaCard(item) {
+  const { id, quantity } = item;
+  const name = escapeAttr(item.name);
+  const busy = pizzaPending.has(id);
   return `
-    <article class="data-card">
-      <div class="card-content">
-        <div class="card-main"><h3>${escapeHtml(item.name)}</h3></div>
-        <div><span class="meta-label">${t("quantity")}</span><span class="meta-value quantity-badge">${item.quantity}</span></div>
+    <article class="pizza-row" data-row-id="${id}" aria-busy="${busy}">
+      <div class="row-title"><h3>${escapeHtml(item.name)}</h3>
+        ${quantity ? "" : `<span class="row-subtitle">${t("pizzaEmpty")}</span>`}
       </div>
-      <div class="card-actions">
-        <button class="card-action quantity" data-action="pizza-minus" data-id="${item.id}">−</button>
-        <button class="card-action quantity" data-action="pizza-plus" data-id="${item.id}">+</button>
-        <button class="card-action" data-action="open-pizza" data-id="${item.id}">${t("set")}</button>
-        <button class="card-action delete" data-action="delete-pizza" data-id="${item.id}">${t("delete")}</button>
+      <div class="stepper">
+        <button type="button" data-action="pizza-minus" data-id="${id}" aria-label="${t("pizzaMinus")} · ${name}" ${busy || !quantity ? "disabled" : ""}>−</button>
+        <button type="button" data-action="open-pizza" data-id="${id}" aria-label="${t("quantity")} · ${name} · ${quantity}" ${busy ? "disabled" : ""}>${quantity}</button>
+        <button type="button" data-action="pizza-plus" data-id="${id}" aria-label="${t("pizzaPlus")} · ${name}" ${busy ? "disabled" : ""}>+</button>
       </div>
+      <div class="row-actions">${busy ? '<span class="spinner"></span>' : rowMenu("pizza", id)}</div>
     </article>`;
 }
 
@@ -1298,10 +1437,9 @@ async function createInventory() {
 
   const sortedProducts = [...state.products].sort((a, b) => a.name.localeCompare(b.name));
   const now = new Date();
-  const title = `${t("inventoryHeading")} - ${departmentDisplayName(getDepartment())} - ${new Intl.DateTimeFormat(state.lang === "ru" ? "ru-RU" : "en-US").format(now)}`;
+  const title = `${t("inventoryHeading")} - ${departmentDisplayName()} - ${new Intl.DateTimeFormat(state.lang === "ru" ? "ru-RU" : "en-US").format(now)}`;
   const lines = sortedProducts.map((product, index) => {
-    const unavailable = !state.batches.some((batch) =>
-      Number(batch.productId) === Number(product.id) && Number(batch.quantity) > 0);
+    const unavailable = !state.activeBatchProductIds.has(Number(product.id));
     return {
       productId: Number(product.id),
       productName: product.name,
@@ -1375,7 +1513,7 @@ async function leaveActiveInventory() {
 
 function scheduleInventoryLineSave(line, delay = 700) {
   if (!state.activeInventory || state.activeInventory.status !== "draft" || !line?.id) return;
-  line.revision = (Number(line.revision) || 0) + 1;
+  line.editRevision = (Number(line.editRevision) || 0) + 1;
   inventoryDirtyLines.add(Number(line.id));
   state.inventorySaveState = "saving";
   updateInventorySaveStatus();
@@ -1390,18 +1528,29 @@ function scheduleInventoryLineSave(line, delay = 700) {
 }
 
 async function saveInventoryLine(lineId) {
+  const pendingSave = inventorySavePromises.get(Number(lineId));
+  if (pendingSave) {
+    await pendingSave;
+    if (inventoryDirtyLines.has(Number(lineId))) return saveInventoryLine(lineId);
+    return;
+  }
+
   const inventory = state.activeInventory;
   const line = inventory?.lines.find((item) => Number(item.id) === Number(lineId));
   if (!inventory || inventory.status !== "draft" || !line || !inventoryDirtyLines.has(Number(lineId))) return;
-  const revision = line.revision;
+  const editRevision = line.editRevision;
+
+  const savePromise = fetchJson(`/api/inventories/${inventory.id}/lines/${line.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ unit: line.unit, amount: line.amount, note: line.note, revision: line.revision }),
+    });
+  inventorySavePromises.set(Number(lineId), savePromise);
 
   try {
-    await fetchJson(`/api/inventories/${inventory.id}/lines/${line.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ unit: line.unit, amount: line.amount, note: line.note }),
-    });
+    const saved = await savePromise;
     if (state.activeInventory?.id !== inventory.id) return;
-    if (line.revision === revision) inventoryDirtyLines.delete(Number(line.id));
+    line.revision = Math.max(0, Number(saved?.revision) || 0);
+    if (line.editRevision === editRevision) inventoryDirtyLines.delete(Number(line.id));
     state.inventorySaveState = inventoryDirtyLines.size ? "saving" : "saved";
     saveInventoryLocalDraft();
     updateInventorySaveStatus();
@@ -1410,6 +1559,9 @@ async function saveInventoryLine(lineId) {
     saveInventoryLocalDraft();
     updateInventorySaveStatus();
     throw error;
+  } finally {
+    if (inventorySavePromises.get(Number(lineId)) === savePromise)
+      inventorySavePromises.delete(Number(lineId));
   }
 }
 
@@ -1597,7 +1749,7 @@ function drawInventoryPrintPage(canvas, inventory, metrics, lines, pageIndex, pa
     context.font = "700 35px Arial, sans-serif";
     context.fillText(t("inventoryPrintTitle"), 0, 57);
     context.font = "700 22px Arial, sans-serif";
-    drawCanvasText(context, departmentDisplayName(getDepartment(inventory.departmentId)), width, width - 2, 57, "right");
+    drawCanvasText(context, departmentDisplayName(), width, width - 2, 57, "right");
     context.strokeStyle = "#1d4ed8";
     context.lineWidth = 3;
     context.beginPath();
@@ -1768,17 +1920,28 @@ function getBatchStatus(item) {
 function hasNewerActiveBatch(item) {
   const expiryDate = parseExpiryDate(item.expiryDate);
   if (!expiryDate) return false;
-
-  return state.batches.some((candidate) =>
-    Number(candidate.id) !== Number(item.id) &&
-    Number(candidate.productId) === Number(item.productId) &&
-    Number(candidate.quantity) > 0 &&
-    (parseExpiryDate(candidate.expiryDate)?.getTime() ?? 0) >= expiryDate.getTime());
+  return state.newestActiveBatchByProduct.get(Number(item.productId))
+    ?.some((candidate) => candidate.id !== item.id && candidate.expiry >= expiryDate.getTime()) ?? false;
 }
 
 function handleCardAction(event) {
   const button = event.target.closest("[data-action]");
   if (!button) return;
+  const action = button.dataset.action;
+  if (action === "more-batches" || action === "more-products") {
+    const isBatch = action === "more-batches";
+    const limitKey = isBatch ? "batchLimit" : "productLimit";
+    const list = $(isBatch ? "batchesList" : "productsList");
+    const previousLimit = state[limitKey];
+    state[limitKey] += LIST_PAGE_SIZE;
+    if (isBatch) renderBatches();
+    else renderProducts();
+    const firstAdded = list.querySelectorAll("[data-row-id]")[previousLimit];
+    firstAdded?.querySelector("button, summary")?.focus();
+    return;
+  }
+  const menu = button.closest("details");
+  if (menu) menu.open = false;
   const id = Number(button.dataset.id);
 
   const actions = {
@@ -2102,7 +2265,6 @@ function bindProductPicker(item) {
 }
 
 function openPizzaForm(id = null) {
-  if (!getDepartment().supportsPizza) return;
   const item = id ? state.pizza.find((pizza) => Number(pizza.id) === Number(id)) : null;
   state.formMode = "pizza";
   state.editing = item || null;
@@ -2115,6 +2277,7 @@ function openPizzaForm(id = null) {
 }
 
 function closeForm() {
+  if (state.savingForm) return;
   const wasRestoring = state.restoringBatch;
   if ($("formDialog").open) $("formDialog").close();
   state.formMode = null;
@@ -2126,30 +2289,39 @@ function closeForm() {
 
 async function saveForm(event) {
   event.preventDefault();
+  if (state.savingForm) return;
   const data = Object.fromEntries(new FormData($("entityForm")));
   const completedMode = state.formMode;
   const completedItem = state.editing;
+  state.savingForm = true;
+  $("saveButton").disabled = true;
   showLoading(true);
 
   try {
     if (state.formMode === "product") await saveProduct(data);
     if (state.formMode === "batch") await saveBatch(data);
     if (state.formMode === "pizza") await savePizza(data);
-    if (state.formMode === "quickReceive") await saveQuickReceive(data);
+    const receipt = state.formMode === "quickReceive" ? await saveQuickReceive(data) : null;
+    state.savingForm = false;
     closeForm();
-    await loadAll({ silent: true });
     if (completedMode === "quickReceive" && completedItem) {
       switchTab("batches");
       $("batchSearch").value = completedItem.barcode || completedItem.name || "";
       $("batchFilter").value = "all";
-      renderBatches();
+      $("batchLocation").value = "";
+      resetBatchResults();
       showToast(t("receivedSuccess"), "success", 4200);
+      if (receipt?.batchId) void loadAll({ silent: true, force: true });
+      else await loadAll({ silent: true, force: true });
     } else {
+      await loadAll({ silent: true, force: true });
       showToast(t("success"), "success");
     }
   } catch (error) {
     showToast(`${t("error")}: ${error.message}`, "error", 6000);
   } finally {
+    state.savingForm = false;
+    $("saveButton").disabled = false;
     showLoading(false);
   }
 }
@@ -2175,6 +2347,9 @@ async function saveProduct(data) {
       name: useMarkers ? encodeProductName(state.departmentId, data.name.trim()) : data.name.trim(),
       location: data.location,
       note: encodeProductNote(state.departmentId, data.note.trim(), barcode, price, useMarkers),
+      departmentId: state.departmentId,
+      barcode: barcode || null,
+      price,
     }),
     allowEmpty: Boolean(state.editing),
   });
@@ -2206,7 +2381,7 @@ async function saveQuickReceive(data) {
   if (!data.expiryDate) throw new Error(t("dateRequired"));
 
   const receiptDate = parseExpiryDate(data.expiryDate);
-  const today = new Date();
+  const today = parseExpiryDate(state.storeDate) || new Date();
   today.setHours(0, 0, 0, 0);
   if (!receiptDate || receiptDate.getTime() < today.getTime()) {
     throw new Error(t("receiptDatePast"));
@@ -2220,24 +2395,59 @@ async function saveQuickReceive(data) {
     ? currentPrice !== null
     : currentPrice === null || Math.abs(price - currentPrice) >= 0.005;
 
-  if (priceChanged) {
-    const useMarkers = !hasDedicatedDepartmentApi();
-    await fetchJson(`/api/products/${product.id}`, {
-      method: "PUT",
+  const useMarkers = !hasDedicatedDepartmentApi();
+  const productUpdate = priceChanged ? {
+    name: useMarkers ? encodeProductName(state.departmentId, product.name.trim()) : product.name.trim(),
+    location: product.location,
+    note: encodeProductNote(state.departmentId, product.note.trim(), product.barcode, price, useMarkers),
+    departmentId: state.departmentId,
+    barcode: product.barcode || null,
+    price,
+  } : null;
+
+  try {
+    const received = await fetchJson("/api/receipts", {
+      method: "POST",
       body: JSON.stringify({
-        name: useMarkers ? encodeProductName(state.departmentId, product.name.trim()) : product.name.trim(),
-        location: product.location,
-        note: encodeProductNote(state.departmentId, product.note.trim(), product.barcode, price, useMarkers),
+        productId: Number(product.id),
+        quantity: 1,
+        expiryDate: data.expiryDate,
+        productUpdate,
       }),
+    });
+    if (received?.batchId) {
+      const savedProduct = received.product && normalizeProduct(received.product);
+      if (savedProduct?.id === product.id) Object.assign(product, savedProduct);
+      const confirmedDate = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+      const expiryTime = Date.UTC(receiptDate.getFullYear(), receiptDate.getMonth(), receiptDate.getDate());
+      state.batches.push(normalizeBatch({
+        id: received.batchId,
+        productId: product.id,
+        productName: product.name,
+        location: product.location,
+        quantity: 1,
+        expiryDate: data.expiryDate,
+        daysLeft: Math.round((expiryTime - confirmedDate) / 86400000),
+      }));
+      rebuildDataIndexes();
+      renderStats();
+    }
+    return received;
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    if (productUpdate) {
+      await fetchJson(`/api/products/${product.id}`, {
+        method: "PUT",
+        body: JSON.stringify(productUpdate),
+        allowEmpty: true,
+      });
+    }
+    await fetchJson("/api/batches", {
+      method: "POST",
+      body: JSON.stringify({ productId: Number(product.id), quantity: 1, expiryDate: data.expiryDate }),
       allowEmpty: true,
     });
   }
-
-  await fetchJson("/api/batches", {
-    method: "POST",
-    body: JSON.stringify({ productId: Number(product.id), quantity: 1, expiryDate: data.expiryDate }),
-    allowEmpty: true,
-  });
 }
 
 function parsePriceInput(value) {
@@ -2270,7 +2480,6 @@ async function saveBatch(data) {
 }
 
 async function savePizza(data) {
-  if (!getDepartment().supportsPizza) return;
   const quantity = Number(data.quantity);
   if (!data.name.trim()) throw new Error(t("productNameRequired"));
   if (!Number.isInteger(quantity) || quantity < 0) throw new Error(t("quantityInvalid"));
@@ -2285,22 +2494,38 @@ async function savePizza(data) {
 }
 
 async function changePizza(id, delta) {
-  if (!getDepartment().supportsPizza) return;
-  const item = state.pizza.find((pizza) => Number(pizza.id) === Number(id));
-  if (item && item.quantity + delta < 0) return;
-
-  showLoading(true);
+  const item = state.pizza.find(pizza => pizza.id === id);
+  if (!item || pizzaPending.has(id) || item.quantity + delta < 0) return;
+  const base = getApiBase();
+  pizzaPending.add(id);
+  const row = $("pizzaList").querySelector(`[data-row-id="${id}"]`);
+  if (row) row.outerHTML = pizzaCard(item);
   try {
-    await fetchJson(`/api/pizza/${id}/quantity/delta`, {
+    const saved = await fetchJson(`/api/pizza/${id}/quantity/delta`, {
       method: "PATCH",
       body: JSON.stringify({ delta }),
-      allowEmpty: true,
     });
-    await loadAll({ silent: true });
+    if (getApiBase() !== base) return;
+    const current = state.pizza.find(pizza => pizza.id === id);
+    if (current && Number(saved?.id) === id && Number.isInteger(saved.quantity)) {
+      current.quantity = saved.quantity;
+      // An older in-flight snapshot might overwrite the new count.
+      if (currentLoad) void loadAll({ silent: true, force: true });
+    } else {
+      await loadAll({ silent: true, force: true });
+    }
   } catch (error) {
     showToast(`${t("error")}: ${error.message}`, "error");
   } finally {
-    showLoading(false);
+    pizzaPending.delete(id);
+    if (state.activeTab === "pizza") {
+      const savedItem = state.pizza.find(pizza => pizza.id === id);
+      const activeRow = $("pizzaList").querySelector(`[data-row-id="${id}"]`);
+      if (activeRow && savedItem && $("pizzaEmpty").getAttribute("aria-pressed") === "false") {
+        activeRow.outerHTML = pizzaCard(savedItem);
+        updatePizzaFilter();
+      } else renderPizza();
+    }
   }
 }
 
@@ -2341,7 +2566,10 @@ async function confirmBatchCheck(id) {
       }),
       allowEmpty: true,
     });
-    await loadAll({ silent: true });
+    item.quantity = 0;
+    rebuildDataIndexes();
+    renderAll();
+    void loadAll({ silent: true, force: true });
     showToast(t("success"), "success");
   } catch (error) {
     renderBatches();
@@ -2352,7 +2580,6 @@ async function confirmBatchCheck(id) {
 }
 
 async function deleteEntity(type, id) {
-  if (type === "pizza" && !getDepartment().supportsPizza) return;
   const accepted = await confirmAction(t("deleteQuestion"), t("delete"));
   if (!accepted) return;
 
@@ -2365,7 +2592,7 @@ async function deleteEntity(type, id) {
   showLoading(true);
   try {
     await fetchJson(paths[type], { method: "DELETE", allowEmpty: true });
-    await loadAll({ silent: true });
+    await loadAll({ silent: true, force: true });
     showToast(t("success"), "success");
   } catch (error) {
     showToast(`${t("error")}: ${error.message}`, "error");
@@ -2377,6 +2604,7 @@ async function deleteEntity(type, id) {
 function confirmAction(text, confirmButtonText) {
   $("confirmText").textContent = text;
   $("confirmOk").textContent = confirmButtonText || t("confirmCheckButton");
+  $("confirmDialog").returnValue = "";
   $("confirmDialog").showModal();
   return new Promise((resolve) => {
     const handler = () => {
@@ -2387,22 +2615,22 @@ function confirmAction(text, confirmButtonText) {
   });
 }
 
+
 function openSettingsDialog() {
   $("settingsFields").innerHTML = `
+    <label class="field-label">${t("holiday")}
+      <select name="holidayMode" class="field-select">
+        <option value="auto">${t("holidayAuto")}</option>
+        <option value="on">${t("holidayOn")}</option>
+        <option value="off">${t("holidayOff")}</option>
+      </select>
+    </label>
     ${field("defaultApi", t("defaultApi"), "url", state.defaultApiBase, true, 'inputmode="url" autocapitalize="none"')}
-    <div class="settings-section">
-      <h3>${escapeHtml(t("departmentApis"))}</h3>
-      <p>${escapeHtml(t("departmentApisHint"))}</p>
-      ${departments.map((department) => field(
-        `api_${department.id}`,
-        `${department.icon} ${departmentDisplayName(department)}`,
-        "url",
-        state.departmentApiUrls[department.id] || "",
-        false,
-        'inputmode="url" autocapitalize="none" placeholder="https://..."'
-      )).join("")}
-    </div>
-    <p class="settings-sync-note">${escapeHtml(t("autoSync"))}</p>`;
+    ${field("deliApi", t("deliApi"), "url", state.deliApiBase, false, 'inputmode="url" autocapitalize="none"')}
+    <p class="settings-sync-note">${escapeHtml(t("deliApiHint"))}</p>
+    ${field("apiKey", t("apiKey"), "password", state.apiKey, false, 'autocomplete="off" maxlength="256"')}
+    <p class="settings-sync-note">${escapeHtml(t("apiKeyHint"))}</p>`;
+  $("settingsForm").elements.holidayMode.value = holidayMode();
   $("settingsDialog").showModal();
 }
 
@@ -2410,43 +2638,43 @@ async function saveSettings(event) {
   event.preventDefault();
   const data = Object.fromEntries(new FormData($("settingsForm")));
   const defaultApi = normalizeApiUrl(data.defaultApi);
-  if (!defaultApi) {
+  const deliApi = normalizeApiUrl(data.deliApi);
+  if (!defaultApi || (data.deliApi.trim() && !deliApi)) {
     showToast(t("invalidApiUrl"), "error", 5000);
     return;
   }
 
-  const overrides = {};
-  for (const department of departments) {
-    const raw = String(data[`api_${department.id}`] || "").trim();
-    if (!raw) continue;
-    const normalized = normalizeApiUrl(raw);
-    if (!normalized) {
-      showToast(`${departmentDisplayName(department)}: ${t("invalidApiUrl")}`, "error", 5000);
-      return;
-    }
-    if (normalized !== defaultApi) overrides[department.id] = normalized;
-  }
-
+  const apiKey = String(data.apiKey || "").trim();
+  const changed = defaultApi !== state.defaultApiBase || deliApi !== state.deliApiBase || apiKey !== state.apiKey;
+  if (changed) await leaveActiveInventory();
   state.defaultApiBase = defaultApi;
-  state.departmentApiUrls = overrides;
+  state.deliApiBase = deliApi;
+  state.apiKey = apiKey;
   localStorage.setItem("wm-api-default", defaultApi);
+  if (state.apiKey) localStorage.setItem("wm-api-key", state.apiKey);
+  else localStorage.removeItem("wm-api-key");
+  const overrides = readDepartmentApiUrls();
+  if (deliApi) overrides.deli = deliApi;
+  else delete overrides.deli;
   localStorage.setItem("wm-department-api-urls", JSON.stringify(overrides));
   $("settingsDialog").close();
-  renderDepartmentButton();
-  renderDepartmentOptions();
   showToast(t("settingsSaved"), "success");
-  await loadAll();
+  localStorage.setItem("wm-holiday", data.holidayMode);
+  renderHoliday();
+  if (changed) {
+    Object.assign(state, { hasData: false, products: [], batches: [], pizza: [], inventories: [], storeDate: "", inventoryApiError: "" });
+    lastSuccessfulLoad.clear();
+    rebuildDataIndexes();
+    setConnectionState("connecting");
+    renderAll();
+  }
+  if (changed) await loadAll({ force: true });
 }
 
 function readDepartmentApiUrls() {
   try {
-    const parsed = JSON.parse(localStorage.getItem("wm-department-api-urls") || "{}");
-    const result = {};
-    for (const department of departments) {
-      const normalized = normalizeApiUrl(parsed?.[department.id]);
-      if (normalized) result[department.id] = normalized;
-    }
-    return result;
+    const data = JSON.parse(localStorage.getItem("wm-department-api-urls") || "{}");
+    return data && typeof data === "object" && !Array.isArray(data) ? data : {};
   } catch {
     return {};
   }
@@ -2466,12 +2694,12 @@ function normalizeApiUrl(value) {
   }
 }
 
-function getApiBase(departmentId = state.departmentId) {
-  return state.departmentApiUrls[departmentId] || state.defaultApiBase;
+function getApiBase() {
+  return state.deliApiBase || state.defaultApiBase;
 }
 
-function hasDedicatedDepartmentApi(departmentId = state.departmentId) {
-  return Boolean(state.departmentApiUrls[departmentId]);
+function hasDedicatedDepartmentApi() {
+  return Boolean(state.deliApiBase);
 }
 
 function findProductByBarcode(barcode) {
@@ -2498,6 +2726,10 @@ function selectProductByBarcode(barcode) {
 }
 
 function scanForProduct() {
+  if (!state.hasData) {
+    showToast(t(state.connection === "offline" ? "unavailableList" : "loadingList"));
+    return;
+  }
   if (!state.products.length) {
     showToast(t("noProducts"), "error", 5200);
     switchTab("products");
@@ -2820,7 +3052,7 @@ function closeBarcodeScanner() {
 
 function startAutomaticSync() {
   setInterval(() => {
-    if (!document.hidden && !state.departmentDialogRequired) loadAll({ silent: true });
+    if (!document.hidden) loadAll({ silent: true });
   }, 60000);
 }
 
@@ -2844,10 +3076,13 @@ function selectField(name, label, values, selected) {
   </label>`;
 }
 
-function setConnectionState(online) {
-  $("statusButton").classList.toggle("online", online);
-  $("statusButton").classList.toggle("offline", !online);
-  $("statusText").textContent = online ? t("online") : t("offline");
+function setConnectionState(connection) {
+  state.connection = connection;
+  for (const name of ["connecting", "online", "offline"]) {
+    $("statusButton").classList.toggle(name, connection === name);
+  }
+  $("statusText").textContent = t(connection);
+  $("statusButton").title = t(connection);
 }
 
 function showLoading(show) {
@@ -2870,7 +3105,7 @@ function emptyHtml() {
 function formatDate(value) {
   const date = parseExpiryDate(value);
   if (!date) return value || "—";
-  return new Intl.DateTimeFormat("en-US", { month: "2-digit", day: "2-digit", year: "2-digit" }).format(date);
+  return displayFormats.expiry.format(date);
 }
 
 function formatPrice(value) {
@@ -2927,7 +3162,7 @@ function escapeAttr(value = "") {
 
 async function registerServiceWorker() {
   if ("serviceWorker" in navigator) {
-    try { await navigator.serviceWorker.register("./sw.js?v=1.1.0.1", { updateViaCache: "none" }); } catch { /* non-fatal */ }
+    try { await navigator.serviceWorker.register("./sw.js?v=2.1.0", { updateViaCache: "none" }); } catch { /* non-fatal */ }
   }
 }
 

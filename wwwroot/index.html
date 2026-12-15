@@ -3,118 +3,148 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
-  <meta name="description" content="Warehouse Manager Cloud mobile web app with department separation" />
+  <meta name="theme-color" content="#211936" />
+  <meta name="description" content="Deli workspace for checking expiry dates, receiving stock, and counting inventory" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="icon" href="icons/icon-192.png" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="styles.css?v=1.1.0.1" />
-  <title>Warehouse Manager Web 1.1.0</title>
+  <link rel="icon" href="icons/deli-logo.png" />
+  <link rel="apple-touch-icon" href="icons/deli-icon-192.png" />
+  <link rel="stylesheet" href="styles.css?v=2.1.0" />
+  <link rel="stylesheet" href="workspace.css?v=2.1.0" />
+  <title>Deli · Warehouse Manager</title>
 </head>
-<body class="startup-pending">
-  <div id="startupSplash" class="startup-splash" role="status" aria-live="polite">
-    <div class="startup-orb startup-orb-one" aria-hidden="true"></div>
-    <div class="startup-orb startup-orb-two" aria-hidden="true"></div>
-    <div class="startup-content">
-      <p class="startup-brand">DUTCH-WAY</p>
-      <div class="startup-logo" aria-hidden="true">
-        <div class="startup-logo-glow"></div>
-        <div class="startup-box startup-box-left">
-          <span class="box-face box-top"></span><span class="box-face box-left"></span><span class="box-face box-right"></span>
-        </div>
-        <div class="startup-box startup-box-right">
-          <span class="box-face box-top"></span><span class="box-face box-left"></span><span class="box-face box-right"></span>
-        </div>
-        <div class="startup-box startup-box-top">
-          <span class="box-face box-top"></span><span class="box-face box-left"></span><span class="box-face box-right"></span>
-        </div>
-      </div>
-      <div class="startup-copy">
-        <strong>WAREHOUSE MANAGER</strong>
-        <span id="startupStatus">Подготовка рабочего места</span>
-        <span class="startup-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-      </div>
-    </div>
-    <span class="startup-version">1.1.0</span>
-  </div>
-
+<body>
   <div id="app">
+    <svg width="0" height="0" class="season-defs" aria-hidden="true">
+      <defs>
+        <symbol id="santaHat" viewBox="0 0 48 32">
+          <path fill="#e74152" d="M4 22Q11 0 25 2T44 18L33 12L35 23Z"/>
+          <path fill="#b92041" d="M32 8L43 17L33 13L35 22H28Z"/>
+          <rect x="1" y="18" width="37" height="10" rx="5" fill="#fff9ee" stroke="#dfd4ee"/>
+          <circle cx="43" cy="19" r="4.5" fill="#fff9ee" stroke="#dfd4ee"/>
+        </symbol>
+        <path id="fir" d="M0 0L-8 16L-4 15L-12 29L-7 27L-16 43H16L7 27L12 29L4 15L8 16Z"/>
+      </defs>
+    </svg>
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-icon"><img src="icons/deli-logo.png" width="44" height="44" alt="" /><svg class="santa-hat" viewBox="0 0 48 32" aria-hidden="true"><use href="#santaHat"/></svg></span>
+        <div><strong id="appTitle">Deli</strong><small id="subtitle">Учёт сроков и запасов</small></div>
+      </div>
+      <svg aria-hidden="true" class="festive strand" viewBox="0 0 226 40" preserveAspectRatio="none">
+        <path d="M-2 2Q54 43 113 9Q170 43 228 2" stroke="#827498" stroke-width="1.6"/>
+        <g><ellipse cx="8" cy="8" rx="3" ry="4.5"/><ellipse cx="31.3" cy="21" rx="3" ry="4.5"/><ellipse cx="54.6" cy="25" rx="3" ry="4.5"/><ellipse cx="77.9" cy="22" rx="3" ry="4.5"/><ellipse cx="101.2" cy="14" rx="3" ry="4.5"/><ellipse cx="124.5" cy="14" rx="3" ry="4.5"/><ellipse cx="147.8" cy="22" rx="3" ry="4.5"/><ellipse cx="171.1" cy="25" rx="3" ry="4.5"/><ellipse cx="194.4" cy="21" rx="3" ry="4.5"/><ellipse cx="217.7" cy="8" rx="3" ry="4.5"/></g>
+      </svg>
+      <nav id="tabs" class="tabs" aria-label="Разделы">
+        <button class="tab active" type="button" data-tab="batches" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4m8-4v4M4 10h16m-11 5 2 2 4-4"/></svg><span id="batchesTab">Сроки</span></button>
+        <button class="tab" type="button" data-tab="products"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm-8 4.5 8 4.5 8-4.5M12 12v9m-4-15.75 8 4.5"/></svg><span id="productsTab">Товары</span></button>
+        <button class="tab" type="button" data-tab="inventory"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6m-6 4h6"/></svg><span id="inventoryTab">Инвентаризация</span></button>
+        <button class="tab" type="button" data-tab="pizza"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3 7a14 14 0 0 1 18 0L12 21ZM5 10a11 11 0 0 1 14 0m-9 3h.01m4 2h.01"/></svg><span id="pizzaTab">Пицца</span></button>
+      </nav>
+      <div class="festive winter-scene">
+        <div class="snow" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="countdown"><strong id="winterNumber"></strong><span id="winterCaption"></span></div>
+        <svg class="forest" viewBox="0 0 226 106" aria-hidden="true">
+          <circle fill="#ffdf99" cx="175" cy="34" r="16"/>
+          <path fill="#584582" d="M0 49L49 27L104 68L145 40L173 54L226 31V106H0Z"/>
+          <path fill="#38706e" d="M0 49Q80 35 152 76L226 50V106H0Z"/>
+          <g fill="#19494a"><use href="#fir" transform="translate(16 22) scale(1.7)"/><use href="#fir" transform="translate(48 47)"/><use href="#fir" transform="translate(210 15) scale(2)"/><use href="#fir" transform="translate(174 51)"/></g>
+          <path fill="#bdc8ed" d="M0 91Q122 97 226 59V106H0Z"/>
+          <path fill="#f4f0ff" d="M0 73Q84 74 151 96L226 86V106H0Z"/>
+          <path fill="#ffdf99" d="M72 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM131 16l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+        </svg>
+      </div>
+      <div class="sidebar-version">Web 2.1</div>
+    </aside>
+
+    <div class="workspace">
     <header class="app-header">
       <div class="header-copy">
-        <p class="eyebrow">DUTCH-WAY</p>
-        <h1 id="appTitle">Менеджер склада</h1>
-        <p id="subtitle" class="subtitle">Облачный учёт сроков и запасов</p>
-        <button id="departmentButton" class="department-button" type="button" title="Сменить отдел">
-          <span aria-hidden="true">🥪</span><span>Дели</span><small>общая БД</small>
-        </button>
+        <span class="brand-icon mobile-logo"><img src="icons/deli-logo.png" width="34" height="34" alt="" /><svg class="santa-hat" viewBox="0 0 48 32" aria-hidden="true"><use href="#santaHat"/></svg></span>
+        <div><strong>Dutch-Way <span>/</span> Deli</strong><small id="mobileSeason" class="festive"></small></div>
       </div>
-
       <div class="header-actions">
-        <button id="statusButton" class="status offline" type="button" aria-label="Статус подключения">
+        <button id="statusButton" class="status connecting" type="button">
           <span class="status-dot"></span>
-          <span id="statusText">Оффлайн</span>
+          <span id="statusText">Подключение</span>
         </button>
-        <button id="barcodeScanButton" class="icon-button" type="button" title="Сканировать штрихкод" aria-label="Сканировать штрихкод">▣</button>
+        <button id="refreshButton" class="icon-button" type="button" title="Обновить" aria-label="Обновить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5m4.7 0a8 8 0 1 0-1.6 4.8"/></svg></button>
         <button id="langButton" class="icon-button" type="button">EN</button>
-        <button id="settingsButton" class="icon-button" type="button" title="Настройки">⚙</button>
-        <button id="refreshButton" class="icon-button" type="button" title="Обновить">↻</button>
+        <button id="settingsButton" class="icon-button" type="button" title="Настройки" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg></button>
       </div>
     </header>
 
     <main>
-      <section id="stats" class="stats-grid">
-        <article class="stat-card"><span id="productsLabel">Товаров</span><strong id="productsCount">0</strong></article>
-        <article class="stat-card"><span id="batchesLabel">Партий</span><strong id="batchesCount">0</strong></article>
-        <article class="stat-card warning"><span id="soonLabel">Скоро</span><strong id="soonCount">0</strong></article>
-        <article class="stat-card danger"><span id="expiredLabel">Просрочено</span><strong id="expiredCount">0</strong></article>
-      </section>
-
-      <nav id="tabs" class="tabs" aria-label="Разделы">
-        <button class="tab active" data-tab="batches" id="batchesTab">Сроки</button>
-        <button class="tab" data-tab="products" id="productsTab">Товары</button>
-        <button class="tab" data-tab="pizza" id="pizzaTab">Пицца</button>
-        <button class="tab" data-tab="inventory" id="inventoryTab">Инвентаризация</button>
-      </nav>
-
-      <section id="batchesView" class="view active">
-        <div class="toolbar">
-          <input id="batchSearch" class="search" type="search" placeholder="Поиск товара или места..." />
-          <select id="batchFilter" class="select">
-            <option value="all">Все</option>
-            <option value="ok">Нормально</option>
-            <option value="soon">Неделя / сегодня</option>
-            <option value="expired">Просрочено</option>
-            <option value="confirmed">Проверено</option>
-            <option value="unavailable">Сейчас нет</option>
-          </select>
-          <div class="toolbar-actions">
-            <button id="quickReceiveButton" class="secondary-button quick-receive-button" type="button">▣ Поступление</button>
-            <button id="addBatchButton" class="primary-button" type="button">+ Партия</button>
+      <section id="batchesView" class="view active" aria-labelledby="expiryHeading">
+        <div class="page-head">
+          <div>
+            <p id="storeDate" class="date-line"></p>
+            <h1 id="expiryHeading">Контроль сроков</h1>
+            <p id="expiryHint">Проверьте срочные партии и отметьте результат.</p>
+          </div>
+          <div class="page-actions">
+            <button id="addBatchButton" class="secondary-button" type="button">+ Партия</button>
+            <button id="quickReceiveButton" class="primary-button scan-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M8 8v8m4-8v8m4-8v8"/></svg><span id="quickReceiveLabel">Сканировать</span></button>
           </div>
         </div>
-        <div id="batchesList" class="card-list"></div>
+        <div id="stats" class="stats-grid" aria-label="Сроки партий">
+          <button class="stat-card stat-expired" type="button" data-filter="expired" aria-pressed="false"><span id="expiredLabel">Просрочено</span><strong id="expiredCount">—</strong></button>
+          <button class="stat-card stat-today" type="button" data-filter="today" aria-pressed="false"><span id="todayLabel">Истекает сегодня</span><strong id="todayCount">—</strong></button>
+          <button class="stat-card stat-soon" type="button" data-filter="soon" aria-pressed="false"><span id="soonLabel">В ближайшие 7 дней</span><strong id="soonCount">—</strong></button>
+          <button class="stat-card stat-unavailable" type="button" data-filter="unavailable" aria-pressed="false"><span id="unavailableLabel">Сейчас нет</span><strong id="unavailableCount">—</strong></button>
+        </div>
+        <div class="work-panel">
+          <div class="panel-title"><h2 id="batchListHeading">Партии</h2><span id="batchResultCount" class="result-count"></span></div>
+          <div class="toolbar workspace-toolbar">
+            <label class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg><input id="batchSearch" class="search" type="search" placeholder="Поиск товара или места..." /></label>
+            <select id="batchFilter" class="select">
+              <option value="all">Все</option>
+              <option value="expired">Просрочено</option>
+              <option value="today">Сегодня</option>
+              <option value="soon">На этой неделе</option>
+              <option value="ok">Нормально</option>
+              <option value="confirmed">Проверено</option>
+              <option value="unavailable">Сейчас нет</option>
+            </select>
+            <select id="batchLocation" class="select"><option value="">Все места</option></select>
+          </div>
+          <div class="batch-table-head" aria-hidden="true"><span id="columnProduct">Товар</span><span id="columnStorage">Место</span><span id="columnExpiry">Срок годности</span><span id="columnStatus">Статус</span><span id="columnAction">Действия</span></div>
+          <div id="batchesList" class="batch-list"></div>
+        </div>
       </section>
 
       <section id="productsView" class="view">
-        <div class="toolbar toolbar-two">
-          <input id="productSearch" class="search" type="search" placeholder="Поиск по товарам..." />
+        <div class="page-head">
+          <div><h1 id="productsHeading">Товары</h1><p id="productsHint">Штрихкоды, цены и фотографии товаров Deli.</p></div>
           <button id="addProductButton" class="primary-button" type="button">+ Товар</button>
         </div>
-        <div id="productsList" class="card-list"></div>
+        <div class="work-panel products-panel">
+          <div class="toolbar workspace-toolbar">
+            <label class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg><input id="productSearch" class="search" type="search" placeholder="Поиск по товарам..." /></label>
+            <span id="productResultCount" class="result-count"></span>
+          </div>
+          <div id="productsList" class="product-list"></div>
+        </div>
       </section>
 
       <section id="pizzaView" class="view">
-        <div class="toolbar toolbar-two">
-          <input id="pizzaSearch" class="search" type="search" placeholder="Поиск по пицце..." />
+        <div class="page-head">
+          <div><h1 id="pizzaHeading">Пицца</h1><p id="pizzaHint"></p></div>
           <button id="addPizzaButton" class="primary-button" type="button">+ Товар</button>
         </div>
-        <div id="pizzaList" class="card-list"></div>
+        <div class="work-panel">
+          <div class="toolbar workspace-toolbar pizza-tools">
+            <label class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg><input id="pizzaSearch" class="search" type="search" placeholder="Поиск по пицце..." /></label>
+            <button id="pizzaEmpty" class="secondary-button" aria-pressed="false" type="button"></button>
+          </div>
+          <div id="pizzaList"></div>
+        </div>
       </section>
 
       <section id="inventoryView" class="view">
         <div id="inventoryContent"></div>
       </section>
     </main>
+    </div>
 
     <section id="inventoryPrintRoot" class="inventory-print-root" aria-hidden="true"></section>
 
@@ -124,22 +154,6 @@
     </div>
 
     <div id="toast" class="toast hidden" role="alert"></div>
-
-    <dialog id="departmentDialog" class="dialog department-dialog">
-      <div class="department-dialog-body">
-        <div class="dialog-header">
-          <div>
-            <h2 id="departmentTitle">Выберите отдел</h2>
-            <p id="departmentHint">Будут показаны только товары и сроки выбранного отдела.</p>
-          </div>
-        </div>
-        <div id="departmentGrid" class="department-grid"></div>
-        <div class="department-footer">
-          <span id="departmentRemembered">Последний выбранный отдел будет выделен.</span>
-          <button id="departmentCancelButton" class="secondary-button hidden" type="button">Отмена</button>
-        </div>
-      </div>
-    </dialog>
 
     <dialog id="formDialog" class="dialog">
       <form id="entityForm" method="dialog">
@@ -218,6 +232,6 @@
     </dialog>
   </div>
 
-  <script src="app.js?v=1.1.0.1" defer></script>
+  <script src="app.js?v=2.1.0" defer></script>
 </body>
 </html>
