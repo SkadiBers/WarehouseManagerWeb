@@ -98,7 +98,7 @@ const i18n = {
     pizzaMinus: "Уменьшить",
     pizzaPlus: "Увеличить",
     holiday: "Праздничное оформление",
-    holidayAuto: "Автоматически с 1 декабря по 6 января",
+    holidayAuto: "Авто · 1 дек. – 6 янв.",
     holidayOn: "Всегда включено",
     holidayOff: "Выключено",
     christmas: "С Рождеством!",
@@ -239,6 +239,24 @@ const i18n = {
     sharedDb: "общая БД",
     separateDb: "отдельная БД",
     settings: "Настройки",
+    connectionSettings: "Подключение к серверу",
+    themeTitle: "Тема",
+    themeSystem: "Системная",
+    themeLight: "Светлая",
+    themeDark: "Тёмная",
+    enableDark: "Включить ночной режим",
+    enableLight: "Включить светлую тему",
+    whatsNew: "Что нового",
+    close: "Закрыть",
+    release22: "Ночной режим",
+    summary22: "Луна и солнце переключают тему. В настройках выберите «Системная», чтобы тема менялась вместе с настройками телефона или компьютера.",
+    release21: "Пицца и праздники",
+    summary21: "Меняйте остатки кнопками − и + или нажмите на число. «Нет в наличии» покажет нулевые остатки. Зимняя тема действует с 1 декабря по 6 января.",
+    release20: "Новый интерфейс Deli",
+    summary20: "Сразу видны сроки Deli и срочные партии. Фильтруйте по статусу и месту, ищите по всему списку. На телефоне меню теперь внизу.",
+    workflow20: "После проверки партия без замены получает отметку «Сейчас нет». Для возврата укажите новую дату или отсканируйте штрихкод при поступлении.",
+    releaseApi: "Сервер 1.3",
+    summaryApi: "Данные отдела приходят одним запросом. Цена сохраняется вместе с партией. При инвентаризации сервер защищает строки от одновременных правок.",
     defaultApi: "Основной API URL",
     apiKey: "Ключ доступа API",
     apiKeyHint: "Оставьте пустым, пока WAREHOUSE_API_KEY не включён на сервере.",
@@ -290,7 +308,7 @@ const i18n = {
     pizzaMinus: "Decrease",
     pizzaPlus: "Increase",
     holiday: "Holiday theme",
-    holidayAuto: "Automatic, Dec 1 through Jan 6",
+    holidayAuto: "Auto · Dec 1 – Jan 6",
     holidayOn: "Always on",
     holidayOff: "Off",
     christmas: "Merry Christmas!",
@@ -431,6 +449,24 @@ const i18n = {
     sharedDb: "shared DB",
     separateDb: "separate DB",
     settings: "Settings",
+    connectionSettings: "Server connection",
+    themeTitle: "Theme",
+    themeSystem: "System",
+    themeLight: "Light",
+    themeDark: "Dark",
+    enableDark: "Switch to dark mode",
+    enableLight: "Switch to light mode",
+    whatsNew: "What’s new",
+    close: "Close",
+    release22: "Dark mode",
+    summary22: "Tap the moon or sun at the top to switch themes. Choose System in Settings to follow your device’s appearance.",
+    release21: "Pizza and holidays",
+    summary21: "Use − and + to adjust stock or tap a count to enter an exact value. Out of stock shows items with zero left. Holiday decorations run from December 1 through January 6.",
+    release20: "A new look for Deli",
+    summary20: "Deli opens to urgent expiry checks. Filter by status and location or search the whole list. On phones the menu is at the bottom.",
+    workflow20: "Checked batches with no replacement move to the bottom as out of stock. Enter a new date or scan a barcode when stock arrives.",
+    releaseApi: "Server 1.3",
+    summaryApi: "The server loads department data in one request and saves the price together with a new batch. It flags conflicting edits when two people count the same item.",
     defaultApi: "Default API URL",
     apiKey: "API access key",
     apiKeyHint: "Leave blank until WAREHOUSE_API_KEY is enabled on the server.",
@@ -472,6 +508,21 @@ function bindEvents() {
   $("statusButton").addEventListener("click", () => loadAll());
   $("langButton").addEventListener("click", toggleLanguage);
   $("settingsButton").addEventListener("click", openSettingsDialog);
+  $("themeButton").addEventListener("click", () => {
+    deliTheme.save(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  });
+  document.addEventListener("deli-theme-change", updateThemeButton);
+  $("settingsForm").addEventListener("change", event => {
+    if (event.target.name === "themeMode") deliTheme.apply(event.target.value);
+  });
+  $("settingsDialog").addEventListener("close", () => deliTheme.apply(deliTheme.saved()));
+  $("settingsForm").addEventListener("invalid", event => {
+    const section = event.target.closest("details");
+    if (section) section.open = true;
+  }, true);
+  $("sidebarNotes").addEventListener("click", openReleaseNotes);
+  $("settingsNotes").addEventListener("click", openReleaseNotes);
+  $("closeNotes").addEventListener("click", () => $("releaseDialog").close());
   $("quickReceiveButton").addEventListener("click", scanForProduct);
 
   $("batchSearch").addEventListener("input", debounce(resetBatchResults));
@@ -601,6 +652,10 @@ function applyLanguage() {
   $("productSearch").setAttribute("aria-label", t("searchProduct"));
   $("batchFilter").setAttribute("aria-label", t("batchFilterLabel"));
   $("batchLocation").setAttribute("aria-label", t("locationFilterLabel"));
+  updateThemeButton();
+  for (const id of ["themeTitle", "themeSystem", "themeLight", "themeDark"]) $(id).textContent = t(id);
+  for (const id of ["sidebarNotesLabel", "settingsNotesLabel", "notesTitle"]) $(id).textContent = t("whatsNew");
+  for (const id of ["closeNotes", "closeSettingsButton"]) $(id).setAttribute("aria-label", t("close"));
   $("settingsTitle").textContent = t("settings");
   $("settingsCancelButton").textContent = t("cancel");
   $("settingsSaveButton").textContent = t("save");
@@ -2616,7 +2671,30 @@ function confirmAction(text, confirmButtonText) {
 }
 
 
+function updateThemeButton() {
+  const label = t(document.documentElement.dataset.theme === "dark" ? "enableLight" : "enableDark");
+  $("themeButton").title = label;
+  $("themeButton").setAttribute("aria-label", label);
+}
+
+function openReleaseNotes() {
+  const releases = [
+    ["2.2.0", "release22", "summary22"],
+    ["2.1.0", "release21", "summary21"],
+    ["2.0.0", "release20", "summary20", "workflow20"],
+    ["API", "releaseApi", "summaryApi"],
+  ];
+  $("releaseList").innerHTML = releases.map(([version, title, ...paragraphs]) => `
+    <section class="release">
+      <h3><span>${version}</span>${t(title)}</h3>
+      ${paragraphs.map(key => `<p>${t(key)}</p>`).join("")}
+    </section>`).join("");
+  $("releaseDialog").showModal();
+  $("releaseDialog").scrollTop = 0;
+}
+
 function openSettingsDialog() {
+  $("settingsForm").elements.themeMode.value = deliTheme.saved();
   $("settingsFields").innerHTML = `
     <label class="field-label">${t("holiday")}
       <select name="holidayMode" class="field-select">
@@ -2625,11 +2703,16 @@ function openSettingsDialog() {
         <option value="off">${t("holidayOff")}</option>
       </select>
     </label>
-    ${field("defaultApi", t("defaultApi"), "url", state.defaultApiBase, true, 'inputmode="url" autocapitalize="none"')}
-    ${field("deliApi", t("deliApi"), "url", state.deliApiBase, false, 'inputmode="url" autocapitalize="none"')}
-    <p class="settings-sync-note">${escapeHtml(t("deliApiHint"))}</p>
-    ${field("apiKey", t("apiKey"), "password", state.apiKey, false, 'autocomplete="off" maxlength="256"')}
-    <p class="settings-sync-note">${escapeHtml(t("apiKeyHint"))}</p>`;
+    <details class="connection-section">
+      <summary>${t("connectionSettings")}</summary>
+      <div class="form-fields">
+        ${field("defaultApi", t("defaultApi"), "url", state.defaultApiBase, true, 'inputmode="url" autocapitalize="none"')}
+        ${field("deliApi", t("deliApi"), "url", state.deliApiBase, false, 'inputmode="url" autocapitalize="none"')}
+        <p class="settings-sync-note">${escapeHtml(t("deliApiHint"))}</p>
+        ${field("apiKey", t("apiKey"), "password", state.apiKey, false, 'autocomplete="off" maxlength="256"')}
+        <p class="settings-sync-note">${escapeHtml(t("apiKeyHint"))}</p>
+      </div>
+    </details>`;
   $("settingsForm").elements.holidayMode.value = holidayMode();
   $("settingsDialog").showModal();
 }
@@ -2640,7 +2723,11 @@ async function saveSettings(event) {
   const defaultApi = normalizeApiUrl(data.defaultApi);
   const deliApi = normalizeApiUrl(data.deliApi);
   if (!defaultApi || (data.deliApi.trim() && !deliApi)) {
-    showToast(t("invalidApiUrl"), "error", 5000);
+    const input = $("settingsForm").elements[!defaultApi ? "defaultApi" : "deliApi"];
+    input.closest("details").open = true;
+    input.setCustomValidity(t("invalidApiUrl"));
+    input.reportValidity();
+    input.setCustomValidity("");
     return;
   }
 
@@ -2657,6 +2744,7 @@ async function saveSettings(event) {
   if (deliApi) overrides.deli = deliApi;
   else delete overrides.deli;
   localStorage.setItem("wm-department-api-urls", JSON.stringify(overrides));
+  deliTheme.save(data.themeMode);
   $("settingsDialog").close();
   showToast(t("settingsSaved"), "success");
   localStorage.setItem("wm-holiday", data.holidayMode);
@@ -3162,7 +3250,7 @@ function escapeAttr(value = "") {
 
 async function registerServiceWorker() {
   if ("serviceWorker" in navigator) {
-    try { await navigator.serviceWorker.register("./sw.js?v=2.1.0", { updateViaCache: "none" }); } catch { /* non-fatal */ }
+    try { await navigator.serviceWorker.register("./sw.js?v=2.2.0", { updateViaCache: "none" }); } catch { /* non-fatal */ }
   }
 }
 

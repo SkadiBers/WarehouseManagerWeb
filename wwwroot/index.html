@@ -8,8 +8,9 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/deli-logo.png" />
   <link rel="apple-touch-icon" href="icons/deli-icon-192.png" />
-  <link rel="stylesheet" href="styles.css?v=2.1.0" />
-  <link rel="stylesheet" href="workspace.css?v=2.1.0" />
+  <script src="theme.js?v=2.2.0"></script>
+  <link rel="stylesheet" href="styles.css?v=2.2.0" />
+  <link rel="stylesheet" href="workspace.css?v=2.2.0" />
   <title>Deli · Warehouse Manager</title>
 </head>
 <body>
@@ -53,14 +54,16 @@
           <path fill="#ffdf99" d="M72 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM131 16l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
         </svg>
       </div>
-      <div class="sidebar-version">Web 2.1</div>
+      <button type="button" class="sidebar-version" id="sidebarNotes" aria-haspopup="dialog" aria-controls="releaseDialog">
+        <span>Web 2.2</span><span id="sidebarNotesLabel">Что нового</span>
+      </button>
     </aside>
 
     <div class="workspace">
     <header class="app-header">
       <div class="header-copy">
         <span class="brand-icon mobile-logo"><img src="icons/deli-logo.png" width="34" height="34" alt="" /><svg class="santa-hat" viewBox="0 0 48 32" aria-hidden="true"><use href="#santaHat"/></svg></span>
-        <div><strong>Dutch-Way <span>/</span> Deli</strong><small id="mobileSeason" class="festive"></small></div>
+        <div><strong><span class="parent-brand">Dutch-Way <span>/</span> </span>Deli</strong><small id="mobileSeason" class="festive"></small></div>
       </div>
       <div class="header-actions">
         <button id="statusButton" class="status connecting" type="button">
@@ -68,6 +71,10 @@
           <span id="statusText">Подключение</span>
         </button>
         <button id="refreshButton" class="icon-button" type="button" title="Обновить" aria-label="Обновить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5m4.7 0a8 8 0 1 0-1.6 4.8"/></svg></button>
+        <button id="themeButton" class="icon-button" type="button" aria-label="Включить ночной режим">
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.3A9 9 0 0 1 9.7 3.5 9 9 0 1 0 20.5 14.3Z"/></svg>
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+        </button>
         <button id="langButton" class="icon-button" type="button">EN</button>
         <button id="settingsButton" class="icon-button" type="button" title="Настройки" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg></button>
       </div>
@@ -169,18 +176,38 @@
       </form>
     </dialog>
 
-    <dialog id="settingsDialog" class="dialog settings-dialog">
+    <dialog id="settingsDialog" class="dialog settings-dialog" aria-labelledby="settingsTitle">
       <form id="settingsForm" method="dialog">
         <div class="dialog-header">
           <h2 id="settingsTitle">Настройки подключения</h2>
           <button id="closeSettingsButton" class="close-button" type="button" aria-label="Закрыть">×</button>
         </div>
+        <fieldset class="theme-picker">
+          <legend id="themeTitle">Тема</legend>
+          <div>
+            <label><input name="themeMode" type="radio" value="system"/><span id="themeSystem">Системная</span></label>
+            <label><input name="themeMode" type="radio" value="light"/><span id="themeLight">Светлая</span></label>
+            <label><input name="themeMode" type="radio" value="dark"/><span id="themeDark">Тёмная</span></label>
+          </div>
+        </fieldset>
         <div id="settingsFields" class="form-fields"></div>
+        <button id="settingsNotes" class="notes-link" type="button" aria-haspopup="dialog" aria-controls="releaseDialog">
+          <span id="settingsNotesLabel">Что нового</span><span>Deli Web 2.2.0 <b aria-hidden="true">›</b></span>
+        </button>
         <div class="dialog-actions">
           <button id="settingsCancelButton" class="secondary-button" type="button">Отмена</button>
           <button id="settingsSaveButton" class="primary-button" type="submit">Сохранить</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="releaseDialog" class="dialog release-dialog" aria-labelledby="notesTitle">
+      <div class="dialog-header">
+        <img src="icons/deli-logo.png" width="40" height="40" alt="" />
+        <div><small>Deli Web</small><h2 id="notesTitle">Что нового</h2></div>
+        <button class="close-button" id="closeNotes" type="button" aria-label="Закрыть">×</button>
+      </div>
+      <div id="releaseList"></div>
     </dialog>
 
     <dialog id="photoDialog" class="dialog photo-viewer-dialog">
@@ -232,6 +259,6 @@
     </dialog>
   </div>
 
-  <script src="app.js?v=2.1.0" defer></script>
+  <script src="app.js?v=2.2.0" defer></script>
 </body>
 </html>

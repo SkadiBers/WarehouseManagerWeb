@@ -1,10 +1,11 @@
-const CACHE = "warehouse-web-2.1.0";
+const CACHE = "warehouse-web-2.2.0";
 const STATIC = [
   "./",
   "./index.html",
-  "./styles.css?v=2.1.0",
-  "./workspace.css?v=2.1.0",
-  "./app.js?v=2.1.0",
+  "./styles.css?v=2.2.0",
+  "./workspace.css?v=2.2.0",
+  "./theme.js?v=2.2.0",
+  "./app.js?v=2.2.0",
   "./manifest.webmanifest",
   "./icons/deli-logo.png"
 ];

@@ -1,5 +1,5 @@
 @echo off
-title Build Warehouse Manager Web 2.1.0
+title Build Warehouse Manager Web 2.2.0
 cd /d "%~dp0"
 set "WM_DOTNET=dotnet"
 if exist "..\.dotnet10\dotnet.exe" set "WM_DOTNET=..\.dotnet10\dotnet.exe"
@@ -11,7 +11,7 @@ if errorlevel 1 (
   exit /b 1
 )
 :publish
-"%WM_DOTNET%" publish -c Release -o publish_2.1.0
+"%WM_DOTNET%" publish -c Release -o publish_2.2.0
 if errorlevel 1 (
   echo Build failed.
   pause
@@ -19,6 +19,6 @@ if errorlevel 1 (
 )
 echo.
 echo Build completed.
-echo Ready folder: publish_2.1.0
+echo Ready folder: publish_2.2.0
 echo.
 pause
